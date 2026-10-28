@@ -174,13 +174,24 @@ def test_changed_options_or_damaged_outputs_invalidate_the_cache(art, tmp_path, 
     assert Fake.calls == ["d", "d", "d"]
 
 
-def test_rig_is_blocked_not_failed_without_psd2live(art, tmp_path, monkeypatch):
+def test_rig_is_blocked_by_failed_qc_then_by_missing_psd2live(art, tmp_path, monkeypatch):
     src, disc = art
     order = _install(monkeypatch, disc, d="good")
-    pl = Pipeline(src, tmp_path / "work", {"providers": order}, log=lambda *_: None)
     monkeypatch.setattr(Pipeline, "_stage_validate", lambda self: {"outputs": []})
+    pl = Pipeline(src, tmp_path / "work", {"providers": order}, log=lambda *_: None)
     assert pl.run() == 3
-    assert pl.state["stages"]["rig"]["status"] == "blocked"
+    rig = pl.state["stages"]["rig"]
+    assert rig["status"] == "blocked" and "failed QC" in rig["error"]  # the lone disc can't move without holes
+    assert pl.state["stages"]["export"]["status"] == "done"
+    manifest = json.loads((tmp_path / "work/export/manifest.json").read_text())
+    assert manifest["rig_ready"] is False and manifest["layers"][0]["qc"] == "fail"
+    png = Image.open(tmp_path / "work/export" / manifest["layers"][0]["file"])
+    assert png.mode == "RGBA" and png.size == (256, 256)
+
+    monkeypatch.setattr(Pipeline, "_stage_qc", lambda self: {"outputs": [], "counts": {}, "failed": []})
+    monkeypatch.setattr(Pipeline, "_stage_export", lambda self: {"outputs": []})
+    pl = Pipeline(src, tmp_path / "work2", {"providers": order}, log=lambda *_: None)
+    assert pl.run() == 3
     assert "approval" in pl.state["stages"]["rig"]["error"]
 
 

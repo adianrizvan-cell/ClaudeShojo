@@ -48,7 +48,7 @@ def main(argv=None) -> int:
     r_.add_argument("image", type=Path)
     r_.add_argument("--work", type=Path, default=Path("art/work/pipeline"), help="working folder (state.json, PSD, previews)")
     r_.add_argument("--providers", default="see-through,classical", help="decomposers to try, in order")
-    r_.add_argument("--inpainter", default="telea", help="inpainter for the classical decomposer: telea or iopaint-lama")
+    r_.add_argument("--inpainter", default="auto", help="auto (learned model if its weights are verified, else telea), lama-zoo, iopaint-lama or telea")
     r_.add_argument("--scale", type=int, default=2)
     r_.add_argument("--import-psd", type=Path, help="decomposition PSD made elsewhere (used by the psd-import provider)")
     r_.add_argument("--until", choices=["audit", "decompose", "preview", "validate", "rig"])

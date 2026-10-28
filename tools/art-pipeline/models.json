@@ -1,6 +1,36 @@
 {
   "_doc": "Model weights the optional AI providers need. Nothing is downloaded until you run `python -m shojo_art models fetch ID`. Every file must match a pinned hash (sha256, or the upstream md5 where that is all the project publishes); unpinned files are refused unless you pass --trust-on-first-use, which records the hash it saw in models.lock.json so later downloads must match it. Entries with status 'unresolved' have no file list yet (Hugging Face was unreachable when this was written); fill them in from the model card before fetching.",
   "models": {
+    "lama-zoo": {
+      "provider": "lama-zoo",
+      "purpose": "learned inpainting of hidden regions (LaMa, big-lama ONNX export) run with OpenCV DNN on CPU; no torch needed",
+      "license": "Apache-2.0 (OpenCV Zoo; LaMa Apache-2.0). LaMa was trained on Places365 photos, not anime.",
+      "loader_note": "ONNX graph read by cv2.dnn.readNetFromONNX; pinned to the sha256 in OpenCV Zoo's Git LFS pointer.",
+      "macos": "CPU everywhere (OpenCV DNN). Apple Silicon: CPU; CoreML via onnxruntime is possible later.",
+      "size_mb": 92.6,
+      "files": [
+        {
+          "name": "inpainting_lama_2025jan.onnx",
+          "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/inpainting_lama/inpainting_lama_2025jan.onnx",
+          "sha256": "7df918ac3921d3daf0aae1d219776cf0dc4e4935f035af81841b40adcf74fdf2"
+        }
+      ]
+    },
+    "efficientsam-ti": {
+      "provider": "efficientsam",
+      "purpose": "promptable segmentation (SAM family, EfficientSAM-Ti) to cut parts along their real outlines from landmark prompts",
+      "license": "Apache-2.0 (OpenCV Zoo; EfficientSAM Apache-2.0)",
+      "loader_note": "ONNX graph for cv2.dnn; pinned to the sha256 in OpenCV Zoo's Git LFS pointer.",
+      "macos": "CPU everywhere (OpenCV DNN).",
+      "size_mb": 48.3,
+      "files": [
+        {
+          "name": "image_segmentation_efficientsam_ti_2025april.onnx",
+          "url": "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/image_segmentation_efficientsam/image_segmentation_efficientsam_ti_2025april.onnx",
+          "sha256": "4eb496e0a7259d435b49b66faf1754aa45a5c382a34558ddda9a8c6fe5915d77"
+        }
+      ]
+    },
     "anime-lama": {
       "provider": "iopaint-lama",
       "purpose": "inpainting hidden areas (LaMa fine-tuned on anime/manga)",
@@ -47,7 +77,11 @@
       "status": "unresolved",
       "purpose": "AI layer decomposition of anime illustrations into up to 23 semantic layers (PSD)",
       "license": "Apache-2.0 (code); check each weight repo's model card",
-      "hf_repos": ["layerdifforg/seethroughv0.0.2_layerdiff3d", "24yearsold/seethroughv0.0.1_marigold", "24yearsold/l2d_sam_iter2"],
+      "hf_repos": [
+        "layerdifforg/seethroughv0.0.2_layerdiff3d",
+        "24yearsold/seethroughv0.0.1_marigold",
+        "24yearsold/l2d_sam_iter2"
+      ],
       "macos": "Documented for CUDA 12.8 and ROCm only; 12-16 GB VRAM at 1280 px (8 GB with NF4/block swap). MPS is undocumented and untested.",
       "files": []
     },
@@ -56,7 +90,9 @@
       "status": "unresolved",
       "purpose": "diffusion-based RGBA layer decomposition (variable layer count, recursive)",
       "license": "Apache-2.0",
-      "hf_repos": ["Qwen/Qwen-Image-Layered"],
+      "hf_repos": [
+        "Qwen/Qwen-Image-Layered"
+      ],
       "macos": "diffusers QwenImageLayeredPipeline; examples are CUDA bf16 only. Qwen-Image-class models need roughly 26-40 GB unified memory on Apple Silicon. Untested.",
       "files": []
     },
@@ -65,7 +101,9 @@
       "status": "unresolved",
       "purpose": "expression states (eyes closed, mouth open) by re-animating the full portrait",
       "license": "MIT code; bundled InsightFace detection models are non-commercial research only",
-      "hf_repos": ["KlingTeam/LivePortrait"],
+      "hf_repos": [
+        "KlingTeam/LivePortrait"
+      ],
       "macos": "Humans mode supported on Apple Silicon with PYTORCH_ENABLE_MPS_FALLBACK=1 (about 20x slower than an RTX 4090). Trained on real faces; anime faces are not supported upstream.",
       "files": []
     }

@@ -1,0 +1,356 @@
+{
+  "counts": {
+    "pass": 6,
+    "warn": 4,
+    "fail": 15
+  },
+  "layers": {
+    "front hair": {
+      "status": "fail",
+      "reasons": [
+        "fail: moving it 30px reveals 6167 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 293308,
+        "islands": 1,
+        "soft_edge_ratio": 3.812,
+        "hidden_px": 0,
+        "motion_holes_px": 6167
+      }
+    },
+    "front hair 2-l": {
+      "status": "fail",
+      "reasons": [
+        "fail: moving it 30px reveals 7912 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 185625,
+        "islands": 2,
+        "soft_edge_ratio": 3.678,
+        "hidden_px": 32,
+        "motion_holes_px": 7912
+      }
+    },
+    "front hair 3-l": {
+      "status": "fail",
+      "reasons": [
+        "fail: moving it 30px reveals 8483 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 97488,
+        "islands": 1,
+        "soft_edge_ratio": 3.65,
+        "hidden_px": 506,
+        "detail_visible": 4.12,
+        "detail_hidden": NaN,
+        "motion_holes_px": 8483
+      }
+    },
+    "front hair 4-l": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 27023,
+        "islands": 2,
+        "soft_edge_ratio": 3.847,
+        "hidden_px": 7,
+        "motion_holes_px": 1312
+      }
+    },
+    "front hair 2-r": {
+      "status": "fail",
+      "reasons": [
+        "fail: moving it 30px reveals 7401 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 135907,
+        "islands": 2,
+        "soft_edge_ratio": 3.77,
+        "hidden_px": 112,
+        "motion_holes_px": 7401
+      }
+    },
+    "front hair 3-r": {
+      "status": "fail",
+      "reasons": [
+        "fail: moving it 30px reveals 8111 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 145384,
+        "islands": 1,
+        "soft_edge_ratio": 3.615,
+        "hidden_px": 193,
+        "motion_holes_px": 8111
+      }
+    },
+    "front hair 4-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 27639,
+        "islands": 4,
+        "soft_edge_ratio": 3.724,
+        "hidden_px": 0,
+        "motion_holes_px": 91
+      }
+    },
+    "eye close-l": {
+      "status": "warn",
+      "reasons": [
+        "warn: synthetic: drawn by the pipeline, not taken from your artwork; review it"
+      ],
+      "metrics": {
+        "area": 3666,
+        "islands": 1,
+        "soft_edge_ratio": 4.236,
+        "dark line-art pixels": 1.0
+      }
+    },
+    "eye close-r": {
+      "status": "warn",
+      "reasons": [
+        "warn: synthetic: drawn by the pipeline, not taken from your artwork; review it"
+      ],
+      "metrics": {
+        "area": 3666,
+        "islands": 1,
+        "soft_edge_ratio": 4.236,
+        "dark line-art pixels": 1.0
+      }
+    },
+    "eyelash-l": {
+      "status": "fail",
+      "reasons": [
+        "fail: 52% dark line-art pixels (need at least 65%): wrong pixels in this part",
+        "fail: 12% skin-coloured pixels (allow at most 5%): wrong pixels in this part"
+      ],
+      "metrics": {
+        "area": 7307,
+        "islands": 3,
+        "soft_edge_ratio": 2.971,
+        "dark line-art pixels": 0.519,
+        "skin-coloured pixels": 0.124,
+        "hidden_px": 245,
+        "detail_visible": 8.66,
+        "detail_hidden": NaN,
+        "motion_holes_px": 0
+      }
+    },
+    "eyelash-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 5314,
+        "islands": 2,
+        "soft_edge_ratio": 4.13,
+        "dark line-art pixels": 0.802,
+        "skin-coloured pixels": 0.0,
+        "hidden_px": 13,
+        "motion_holes_px": 0
+      }
+    },
+    "irides-l": {
+      "status": "fail",
+      "reasons": [
+        "fail: 31% skin-coloured pixels (allow at most 10%): wrong pixels in this part",
+        "fail: 10% orange hair pixels (allow at most 5%): wrong pixels in this part"
+      ],
+      "metrics": {
+        "area": 9482,
+        "islands": 1,
+        "soft_edge_ratio": 2.602,
+        "skin-coloured pixels": 0.306,
+        "orange hair pixels": 0.101,
+        "hidden_px": 49,
+        "motion_holes_px": 0
+      }
+    },
+    "irides-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 7099,
+        "islands": 1,
+        "soft_edge_ratio": 3.148,
+        "skin-coloured pixels": 0.0,
+        "orange hair pixels": 0.0,
+        "hidden_px": 287,
+        "detail_visible": 6.42,
+        "detail_hidden": 5.77,
+        "motion_holes_px": 0
+      }
+    },
+    "eyewhite-l": {
+      "status": "fail",
+      "reasons": [
+        "fail: reconstructed area has 3% of the visible detail: smeared or blurred fill"
+      ],
+      "metrics": {
+        "area": 12827,
+        "islands": 1,
+        "soft_edge_ratio": 2.599,
+        "bright unsaturated pixels": 0.958,
+        "hidden_px": 11556,
+        "detail_visible": 6.39,
+        "detail_hidden": 0.19,
+        "motion_holes_px": 0
+      }
+    },
+    "eyewhite-r": {
+      "status": "fail",
+      "reasons": [
+        "fail: reconstructed area has 4% of the visible detail: smeared or blurred fill"
+      ],
+      "metrics": {
+        "area": 9389,
+        "islands": 1,
+        "soft_edge_ratio": 2.742,
+        "bright unsaturated pixels": 0.91,
+        "hidden_px": 7429,
+        "detail_visible": 9.59,
+        "detail_hidden": 0.4,
+        "motion_holes_px": 0
+      }
+    },
+    "mouth open": {
+      "status": "warn",
+      "reasons": [
+        "warn: synthetic: drawn by the pipeline, not taken from your artwork; review it"
+      ],
+      "metrics": {
+        "area": 7292,
+        "islands": 1,
+        "soft_edge_ratio": 4.405
+      }
+    },
+    "mouth close": {
+      "status": "warn",
+      "reasons": [
+        "warn: only 163 px: probably a fragment of the part, not all of it"
+      ],
+      "metrics": {
+        "area": 163,
+        "islands": 2,
+        "soft_edge_ratio": 5.671,
+        "dark line-art pixels": 1.0,
+        "hidden_px": 0,
+        "motion_holes_px": 0
+      }
+    },
+    "face": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 360237,
+        "islands": 1,
+        "soft_edge_ratio": 2.642,
+        "hidden_px": 220492,
+        "detail_visible": 1.46,
+        "detail_hidden": 0.55,
+        "motion_holes_px": 0
+      }
+    },
+    "headwear-l": {
+      "status": "fail",
+      "reasons": [
+        "fail: moving it 30px reveals 3894 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 35533,
+        "islands": 1,
+        "soft_edge_ratio": 3.684,
+        "hidden_px": 0,
+        "motion_holes_px": 3894
+      }
+    },
+    "headwear-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 35835,
+        "islands": 1,
+        "soft_edge_ratio": 3.595,
+        "hidden_px": 0,
+        "motion_holes_px": 995
+      }
+    },
+    "topwear": {
+      "status": "fail",
+      "reasons": [
+        "fail: reconstructed area has 31% of the visible detail: smeared or blurred fill",
+        "fail: moving it 30px reveals 31086 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 1394919,
+        "islands": 1,
+        "soft_edge_ratio": 3.172,
+        "hidden_px": 404034,
+        "detail_visible": 5.97,
+        "detail_hidden": 1.83,
+        "motion_holes_px": 31086
+      }
+    },
+    "neck": {
+      "status": "fail",
+      "reasons": [
+        "fail: reconstructed area has 24% of the visible detail: smeared or blurred fill",
+        "fail: moving it 30px reveals 2725 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 48324,
+        "islands": 1,
+        "soft_edge_ratio": 2.027,
+        "hidden_px": 24525,
+        "detail_visible": 6.69,
+        "detail_hidden": 1.61,
+        "motion_holes_px": 2725
+      }
+    },
+    "back hair": {
+      "status": "fail",
+      "reasons": [
+        "fail: reconstructed area has 24% of the visible detail: smeared or blurred fill",
+        "fail: moving it 30px reveals 19624 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 778540,
+        "islands": 1,
+        "soft_edge_ratio": 2.851,
+        "hidden_px": 610957,
+        "detail_visible": 5.95,
+        "detail_hidden": 1.41,
+        "motion_holes_px": 19624
+      }
+    },
+    "wings-l": {
+      "status": "fail",
+      "reasons": [
+        "fail: moving it 30px reveals 22524 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 142701,
+        "islands": 3,
+        "soft_edge_ratio": 2.611,
+        "hidden_px": 33106,
+        "detail_visible": 4.65,
+        "detail_hidden": 2.91,
+        "motion_holes_px": 22524
+      }
+    },
+    "wings-r": {
+      "status": "fail",
+      "reasons": [
+        "fail: moving it 30px reveals 20188 px of nothing: the layers behind are not reconstructed"
+      ],
+      "metrics": {
+        "area": 138744,
+        "islands": 2,
+        "soft_edge_ratio": 2.594,
+        "hidden_px": 32027,
+        "detail_visible": 4.99,
+        "detail_hidden": 2.74,
+        "motion_holes_px": 20188
+      }
+    }
+  }
+}

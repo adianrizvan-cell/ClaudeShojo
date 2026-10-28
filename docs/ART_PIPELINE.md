@@ -2,7 +2,7 @@
 
 Goal: turn the existing design (`art/source/claude-chan_bust.webp`) into a professionally layered PSD, then into a rigged Cubism model that the app’s existing Live2D renderer loads. **AI tools speed up separation and inpainting; they do not produce a rig-ready PSD on their own, and nothing produces the rig.** Every stage below says what is automated, what is assisted, and what is manual.
 
-> **Status today (honest):** an automatic, resumable pipeline runs on the real artwork: `python -m shojo_art pipeline art/source/claude-chan_bust.webp`. It produces a 2048×2048, 25-layer PSD with PSD2Live/See-through names, including generated closed eyes and open mouth. The layers reproduce the source (99.9% coverage, mean error 0.8/255). It then stops at **rig: blocked**, because auto-rigging needs PSD2Live, which hasn't been built (see [PSD2LIVE.md](PSD2LIVE.md)). **No rigged model exists yet.** `art/decomposition/layer_motion_preview.mp4` moves the layers with rigid transforms only. It is not a Live2D rig. It shows the visible weak spots: light fringes along the hair-lock edges when they separate, small line fragments near the eyes, and a dark smear near the lower right wing.
+> **Status today (honest):** see [DECOMPOSITION_AUDIT.md](DECOMPOSITION_AUDIT.md). The automatic pipeline runs end to end (`python -m shojo_art pipeline art/source/claude-chan_bust.webp`), but its new QC stage **fails 15 of 25 layers**: mis-cut eye parts, smeared or flat reconstruction, and holes revealed by motion. Rigging is blocked until they pass. The earlier "READY" verdict only checked that the layers composite back into the source, and was misleading. **No rigged model exists.** A learned segmenter and inpainter (EfficientSAM-Ti and LaMa, about 141 MB, Apache-2.0) are wired in, but they wait for your approval to download the weights.
 ---
 
 ## 0. Is the image suitable? (done, `art/audit/`)
@@ -148,7 +148,7 @@ python -m shojo_art models list          # optional weights: licence, macOS note
 python -m shojo_art models fetch ID      # download + hash check; never runs anything
 ```
 
-**Stages:** audit → decompose → preview → validate → rig.
+**Stages:** audit → decompose → preview → validate → qc → export → rig.
 - Each stage records its status, an input fingerprint, its outputs with sha256 hashes, and any error and traceback in `<work>/state.json`. The file is written after every transition.
 - A re-run skips stages whose inputs are unchanged and whose outputs are intact. After a failure (crash, full disk, a provider error) the re-run starts at the failed stage.
 - Changing options or damaging an output re-runs that stage and everything after it.

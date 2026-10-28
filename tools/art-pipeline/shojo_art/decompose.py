@@ -681,8 +681,17 @@ def _draw_closed_eye(H: int, W: int, box: Tuple[int, int, int, int], line_rgb, s
 
 def _resize_rgba(img: np.ndarray, size: Tuple[int, int]) -> np.ndarray:
     """Colour with Lanczos (sharp); alpha with bilinear, because Lanczos rings on hard alpha
-    edges and leaves faint isolated pixels around every shape."""
-    rgb = np.asarray(Image.fromarray(np.ascontiguousarray(img[..., :3]), "RGB").resize(size, Image.LANCZOS))
+    edges and leaves faint isolated pixels around every shape.
+
+    Transparent pixels first take the colour of the nearest opaque pixel of the same layer
+    ("alpha bleeding"): otherwise the resampling filter mixes whatever colour sat under the
+    transparent area (the neighbouring part in the source) into the layer's edge."""
+    from .matting import _nearest
+
+    src = img[..., :3]
+    if (img[..., 3] > 0).any() and (img[..., 3] == 0).any():
+        src = _nearest(src, img[..., 3] > 0)
+    rgb = np.asarray(Image.fromarray(np.ascontiguousarray(src), "RGB").resize(size, Image.LANCZOS))
     a = np.asarray(Image.fromarray(np.ascontiguousarray(img[..., 3]), "L").resize(size, Image.BILINEAR)).copy()
     a[a < 8] = 0
     return np.dstack([rgb, a])
@@ -703,7 +712,7 @@ Inpaint = Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray]
 StateGenerator = Callable[..., Dict[str, np.ndarray]]
 
 
-def decompose(source: Path, scale: int = 2, inpaint: Optional[Inpaint] = None, states: Optional[StateGenerator] = None) -> Decomposition:
+def decompose(source: Path, scale: int = 2, inpaint: Optional[Inpaint] = None, states: Optional[StateGenerator] = None, matte: bool = True) -> Decomposition:
     """`inpaint(rgb, known, region) -> rgb` and `states(H, W, lm, line_rgb, skin_rgb)` are
     swappable (see providers.py); the defaults are OpenCV Telea and `procedural_states`."""
     inpaint = inpaint or _inpaint
@@ -756,6 +765,35 @@ def decompose(source: Path, scale: int = 2, inpaint: Optional[Inpaint] = None, s
         out[..., 3] = np.where(region, 255, 0)
         layers[name] = out
         inpainted[name] = round(float((region & ~vis).sum()) / float(region.sum()), 3)
+
+    if matte:
+        # Soft, colour-unmixed edges wherever a part borders something behind it (matting.py).
+        from .matting import soft_layers
+
+        owner = np.full((H, W), -1, np.int32)
+        for i, name in reversed(list(enumerate(depth))):
+            owner[parts[name]] = i
+        mat = soft_layers(rgb, owner, depth)
+        for name in depth:
+            if name not in layers:
+                continue
+            m = mat[name]
+            changed = m["alpha"] != parts[name].astype(np.float32)
+            full = priors.get(name, parts[name]) | parts[name]
+            # Only the outer boundary of the layer's full extent is matted: its reconstructed
+            # area, and anything enclosed by it, stays opaque.
+            changed &= ~ndi.binary_erosion(full) & ~(full & ~parts[name])
+            layers[name][..., 3][changed] = np.round(m["alpha"][changed] * 255).astype(np.uint8)
+            layers[name][..., :3][changed] = np.clip(m["rgb"][changed], 0, 255).astype(np.uint8)
+            # Purely soft crumbs (no opaque pixel) left by the matting are dropped.
+            a = layers[name][..., 3]
+            lab, n = ndi.label(a > 0)
+            if n:
+                idx = np.arange(1, n + 1)
+                size = ndi.sum(np.ones_like(a), lab, idx)
+                peak = ndi.maximum(a, lab, idx)
+                crumbs = idx[(size < 12) & (peak < 255)]
+                a[np.isin(lab, crumbs)] = 0
 
     line_rgb = tuple(int(x) for x in np.median(rgb[c.line & lm.face_hull], 0)) if (c.line & lm.face_hull).any() else (80, 30, 25)
     skin_rgb = tuple(int(x) for x in np.median(rgb[lm.face], 0))

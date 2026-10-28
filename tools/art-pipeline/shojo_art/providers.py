@@ -141,7 +141,46 @@ class IOPaintLamaInpainter(Inpainter):
         return out
 
 
-INPAINTERS: Dict[str, Callable[[], Inpainter]] = {"telea": TeleaInpainter, "iopaint-lama": IOPaintLamaInpainter}
+class ZooLamaInpainter(Inpainter):
+    """LaMa (OpenCV Zoo ONNX) through OpenCV DNN: CPU on Linux and macOS, no torch."""
+
+    name = "lama-zoo"
+    tested = "window/paste logic with a fake network; the real model has not run (weights not approved yet)"
+
+    def __init__(self, opts: Optional[dict] = None):
+        self.opts = opts or {}
+        self._model = None
+
+    def available(self, opts):
+        self.opts = {**self.opts, **opts}
+        from . import ml
+
+        reason = ml.available("lama-zoo", self.opts.get("models_dir"))
+        return Availability(reason is None, reason or "")
+
+    def __call__(self, rgb, known, region):
+        from . import ml
+
+        if self._model is None:
+            self._model = ml.ZooLama(root=self.opts.get("models_dir"))
+        return self._model(rgb, known, region)
+
+
+INPAINTERS: Dict[str, Callable[[], Inpainter]] = {"lama-zoo": ZooLamaInpainter, "iopaint-lama": IOPaintLamaInpainter, "telea": TeleaInpainter}
+
+
+def pick_inpainter(name: str, opts: dict) -> Inpainter:
+    """`auto`: the first learned inpainter whose weights are verified, else Telea (whose
+    smeared fills the QC stage then flags)."""
+    if name != "auto":
+        inp = INPAINTERS[name]()
+        inp.available(opts)
+        return inp
+    for cand in ("lama-zoo", "iopaint-lama", "telea"):
+        inp = INPAINTERS[cand]()
+        if inp.available(dict(opts)).ok:
+            return inp
+    return TeleaInpainter()
 
 
 # --------------------------------------------------------------------------- expression states
@@ -183,14 +222,13 @@ class ClassicalDecomposer(Decomposer):
     tested = "real artwork: coverage 99.9%, mean error 0.8/255 (tests/test_decompose.py)"
 
     def available(self, opts):
-        inp = INPAINTERS[opts.get("inpainter", "telea")]()
-        return inp.available(opts)
+        name = opts.get("inpainter", "auto")
+        return Availability(True) if name == "auto" else INPAINTERS[name]().available(opts)
 
     def run(self, source, out_psd, opts):
         from .decompose import decompose, report, write_decomposition
 
-        inp = INPAINTERS[opts.get("inpainter", "telea")]()
-        inp.available(opts)
+        inp = pick_inpainter(opts.get("inpainter", "auto"), opts)
         d = decompose(source, scale=int(opts.get("scale", 2)), inpaint=inp, states=state_generator(opts.get("states", "procedural")))
         write_decomposition(d, out_psd)
         return {**report(d), "manifest": str(self.manifest), "inpainter": inp.name}

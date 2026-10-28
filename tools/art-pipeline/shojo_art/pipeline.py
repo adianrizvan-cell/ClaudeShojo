@@ -1,4 +1,4 @@
-"""Resumable pipeline: audit → decompose → preview → validate → rig.
+"""Resumable pipeline: audit → decompose → preview → validate → qc → export → rig.
 
 Every stage records its status, inputs fingerprint, outputs (with sha256) and errors in
 `<work>/state.json`, written after each transition. On a re-run a stage is skipped when
@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw
 
 from .providers import DECOMPOSERS
 
-STAGES = ["audit", "decompose", "preview", "validate", "rig"]
+STAGES = ["audit", "decompose", "preview", "validate", "qc", "export", "rig"]
 MAX_HISTORY = 20
 
 
@@ -44,6 +44,14 @@ def _sha(path: Path) -> str:
     return h.hexdigest()
 
 
+def code_version() -> str:
+    """Hash of the pipeline's own source: changing the code invalidates cached stages."""
+    h = hashlib.sha256()
+    for f in sorted(Path(__file__).parent.glob("*.py")):
+        h.update(f.read_bytes())
+    return h.hexdigest()[:12]
+
+
 def _fingerprint(*parts) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
@@ -52,7 +60,7 @@ class Pipeline:
     def __init__(self, source: Path, work: Path, opts: Optional[dict] = None, log: Callable[[str], None] = print):
         self.source = Path(source)
         self.work = Path(work)
-        self.opts = {"providers": ["see-through", "classical"], "scale": 2, "inpainter": "telea", "states": "procedural", **(opts or {})}
+        self.opts = {"providers": ["see-through", "classical"], "scale": 2, "inpainter": "auto", "states": "procedural", **(opts or {})}
         self.log = log
         self.state_path = self.work / "state.json"
         self.state = json.loads(self.state_path.read_text()) if self.state_path.exists() else {"stages": {}}
@@ -80,9 +88,11 @@ class Pipeline:
             "decompose": ["providers", "scale", "inpainter", "states", "import_psd", "hires"],
             "preview": [],
             "validate": [],
+            "qc": [],
+            "export": [],
             "rig": ["psd2live"],
         }[name]
-        return _fingerprint(src, {k: self.opts.get(k) for k in used}, upstream)
+        return _fingerprint(src, code_version(), {k: self.opts.get(k) for k in used}, upstream)
 
     # ------------------------------------------------------------------ run
 
@@ -196,11 +206,109 @@ class Pipeline:
             raise StageFailed(f"{len(blocking)} validation error(s): " + " | ".join(blocking[:3]))
         return {"outputs": [j], "ok": r["ok"], "errors": r["errors"], "warnings": len(r["warnings"]), "content": {k: r["content"][k] for k in ("coverage", "mean_abs_error", "spill")}}
 
+    def _neutral_layers(self):
+        from .common import read_psd_layers
+        from .validate import _is_state_layer
+
+        W, H, raw = read_psd_layers(self._psd())
+        layers = {l.name: l.on_canvas(W, H) for l in raw}
+        order = [l.name for l in raw]
+        states = [n for n in order if _is_state_layer(n)]
+        return W, H, layers, order, states
+
+    def _stage_qc(self) -> dict:
+        from .qc import check_layers, summary
+
+        W, H, layers, order, states = self._neutral_layers()
+        report = json.loads((self.work / "decompose_report.json").read_text())
+        res = check_layers(layers, order, states, generated=report.get("generated", []))
+        s = summary(res)
+        j = self.work / "qc.json"
+        j.write_text(json.dumps(s, indent=2))
+        sheet = qc_sheet(layers, order, res, self.work / "preview" / f"{self.source.stem}_qc.png")
+        failed = [n for n, q in res.items() if q.status == "fail"]
+        for n in failed:
+            self.log(f"  ✘ {n}: {'; '.join(r for r in res[n].reasons if r.startswith('fail'))}")
+        # Failed layers are recorded and block rigging; the stage itself completes so the
+        # export and previews are still produced for review.
+        return {"outputs": [j, sheet], "counts": s["counts"], "failed": failed}
+
+    def _stage_export(self) -> dict:
+        W, H, layers, order, states = self._neutral_layers()
+        qc = json.loads((self.work / "qc.json").read_text())["layers"]
+        report = json.loads((self.work / "decompose_report.json").read_text())
+        out = self.work / "export"
+        (out / "layers").mkdir(parents=True, exist_ok=True)
+        for old in (out / "layers").glob("*.png"):
+            old.unlink()
+        entries, files = [], []
+        for i, n in enumerate(order):
+            rgba = layers[n]
+            f = out / "layers" / f"{i:02d}_{n.replace(' ', '_')}.png"
+            Image.fromarray(rgba, "RGBA").save(f)  # full canvas: every PNG shares one coordinate system
+            files.append(f)
+            ys, xs = np.nonzero(rgba[..., 3])
+            entries.append({
+                "name": n,
+                "order": i,
+                "file": f"layers/{f.name}",
+                "bbox": [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1] if len(xs) else None,
+                "state_layer": n in states,
+                "generated": n in report.get("generated", []),
+                "inpainted_fraction": report.get("inpainted_fraction", {}).get(n),
+                "qc": qc.get(n, {}).get("status"),
+                "qc_reasons": qc.get(n, {}).get("reasons", []),
+            })
+        failed = [e["name"] for e in entries if e["qc"] == "fail"]
+        manifest = {
+            "source": str(self.source),
+            "canvas": [W, H],
+            "order": "front-most first; PNGs are full-canvas RGBA in the same coordinates as the PSD",
+            "psd": str(self._psd()),
+            "provider": self.state["stages"]["decompose"]["info"]["provider"],
+            "rig_ready": False if failed else None,
+            "rig_ready_note": f"{len(failed)} layer(s) failed QC" if failed else "QC passed; rig readiness is only known after a rig is exported and tested in the app",
+            "layers": entries,
+        }
+        m = out / "manifest.json"
+        m.write_text(json.dumps(manifest, indent=2))
+        return {"outputs": [m, *files], "layers": len(entries), "failed": failed}
+
     def _stage_rig(self) -> dict:
+        failed = self.state["stages"].get("qc", {}).get("info", {}).get("failed", [])
+        if failed:
+            raise StageBlocked(f"{len(failed)} layer(s) failed QC ({', '.join(failed[:6])}{'…' if len(failed) > 6 else ''}); rigging them would bake the defects in")
         cli = self.opts.get("psd2live")
         if not cli:
             raise StageBlocked("auto-rigging needs PSD2Live, which is not built: building it runs third-party code and needs your approval (docs/PSD2LIVE.md)")
         raise StageBlocked(f"PSD2Live at {cli} is configured, but its headless export has not been wired or tested yet")
+
+
+def qc_sheet(layers, order, res, path: Path, tile: int = 220) -> Path:
+    """Edge inspection: each layer cropped to its bbox over dark blue (fringes and halos
+    show up against it), framed green/amber/red by QC status, with the first reason."""
+    colours = {"pass": (40, 170, 70), "warn": (230, 160, 20), "fail": (210, 40, 40)}
+    n_cols = 5
+    rows = (len(order) + n_cols - 1) // n_cols
+    sheet = Image.new("RGB", (n_cols * tile, rows * (tile + 30)), (255, 255, 255))
+    dr = ImageDraw.Draw(sheet)
+    for i, n in enumerate(order):
+        rgba = layers[n]
+        ys, xs = np.nonzero(rgba[..., 3])
+        x, y = i % n_cols * tile, i // n_cols * (tile + 30)
+        dr.rectangle([x, y, x + tile - 1, y + tile - 1], fill=colours[res[n].status])
+        if len(xs):
+            crop = rgba[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1].astype(np.float32)
+            a = crop[..., 3:] / 255
+            img = Image.fromarray((crop[..., :3] * a + np.array([20, 30, 90]) * (1 - a)).astype(np.uint8))
+            img.thumbnail((tile - 8, tile - 8), Image.LANCZOS)
+            sheet.paste(img, (x + (tile - img.width) // 2, y + (tile - img.height) // 2))
+        dr.text((x + 3, y + tile + 2), f"{n} [{res[n].status}]", fill=(0, 0, 0))
+        if res[n].reasons:
+            dr.text((x + 3, y + tile + 15), res[n].reasons[-1][:38], fill=colours[res[n].status])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(path)
+    return path
 
 
 def psd_preview(psd: Path, source: Path, out_dir: Path, stem: str) -> List[Path]:
@@ -258,6 +366,9 @@ def summary(state: dict) -> List[str]:
         info = st.get("info") or {}
         if name == "decompose" and info:
             extra = f"provider {info['provider']}; " + ", ".join(f"{a['provider']}={a['result']}" for a in info.get("attempts", []))
+        if name == "qc" and info:
+            c = info["counts"]
+            extra = f"{c['pass']} pass, {c['warn']} warn, {c['fail']} FAIL"
         if name == "validate" and info:
             c = info["content"]
             extra = f"coverage {c['coverage']*100:.1f}%, mean error {c['mean_abs_error']}/255, {info['warnings']} warning(s)"
