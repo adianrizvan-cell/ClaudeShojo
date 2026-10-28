@@ -1,4 +1,4 @@
-"""Command line: python -m shojo_art {audit,scaffold,organize,validate} …"""
+"""Command line: python -m shojo_art {audit,scaffold,organize,decompose,validate,pipeline,providers,models} …"""
 from __future__ import annotations
 
 import argparse
@@ -43,6 +43,24 @@ def main(argv=None) -> int:
     v.add_argument("--manifest", type=Path)
     v.add_argument("--source", type=Path, help="original artwork: also check pixel content (fidelity, coverage, halos, specks)")
     v.add_argument("--json", action="store_true")
+
+    r_ = sub.add_parser("pipeline", help="Resumable audit → decompose → preview → validate → rig, with provider fallback")
+    r_.add_argument("image", type=Path)
+    r_.add_argument("--work", type=Path, default=Path("art/work/pipeline"), help="working folder (state.json, PSD, previews)")
+    r_.add_argument("--providers", default="see-through,classical", help="decomposers to try, in order")
+    r_.add_argument("--inpainter", default="telea", help="inpainter for the classical decomposer: telea or iopaint-lama")
+    r_.add_argument("--scale", type=int, default=2)
+    r_.add_argument("--import-psd", type=Path, help="decomposition PSD made elsewhere (used by the psd-import provider)")
+    r_.add_argument("--until", choices=["audit", "decompose", "preview", "validate", "rig"])
+    r_.add_argument("--force", action="append", default=[], help="re-run this stage even if cached (repeatable)")
+    r_.add_argument("--status", action="store_true", help="only print the recorded state")
+
+    sub.add_parser("providers", help="Which decomposers / inpainters / state generators can run on this machine")
+
+    m = sub.add_parser("models", help="Optional model weights: list, or fetch with hash verification")
+    m.add_argument("action", choices=["list", "fetch"])
+    m.add_argument("id", nargs="?")
+    m.add_argument("--trust-on-first-use", action="store_true", help="allow a file with no published hash and record its sha256")
 
     args = p.parse_args(argv)
     if args.cmd == "audit":
@@ -95,6 +113,43 @@ def main(argv=None) -> int:
                 print(f"  content: coverage {c['coverage']*100:.1f}%, mean error {c['mean_abs_error']}/255, spill {c['spill']*100:.2f}%")
             print("READY for Cubism import" if r["ok"] else f"NOT ready: {len(r['errors'])} error(s)")
         return 0 if r["ok"] else 1
+    if args.cmd == "pipeline":
+        from .pipeline import Pipeline, summary
+
+        opts = {"providers": [x.strip() for x in args.providers.split(",") if x.strip()], "inpainter": args.inpainter, "scale": args.scale}
+        if args.import_psd:
+            opts["import_psd"] = str(args.import_psd)
+        pl = Pipeline(args.image, args.work, opts)
+        code = 0 if args.status else pl.run(until=args.until, force=args.force)
+        print(f"state: {pl.state_path}")
+        print("\n".join(summary(pl.state)))
+        return code
+    if args.cmd == "providers":
+        from .providers import describe
+
+        for r in describe():
+            mark = "✓" if r["available"] else "·"
+            print(f"  {mark} {r['kind']:<10} {r['name']:<13} {'available' if r['available'] else r['reason']}  [tested: {r['tested']}]")
+        return 0
+    if args.cmd == "models":
+        from . import models
+
+        reg = models.load_registry()
+        if args.action == "list":
+            print(f"weights folder: {models.models_dir()}")
+            for mid, e in reg.items():
+                print(f"  {mid:<24} {models.status(mid, reg):<12} {e['license']}")
+                print(f"  {'':<24} macOS: {e['macos']}")
+            return 0
+        if not args.id:
+            print("models fetch needs a model id")
+            return 2
+        try:
+            models.fetch(args.id, reg, trust_on_first_use=args.trust_on_first_use)
+        except models.ModelError as e:
+            print(f"  ✘ {e}")
+            return 1
+        return 0
     return 2
 
 

@@ -1,0 +1,73 @@
+{
+  "_doc": "Model weights the optional AI providers need. Nothing is downloaded until you run `python -m shojo_art models fetch ID`. Every file must match a pinned hash (sha256, or the upstream md5 where that is all the project publishes); unpinned files are refused unless you pass --trust-on-first-use, which records the hash it saw in models.lock.json so later downloads must match it. Entries with status 'unresolved' have no file list yet (Hugging Face was unreachable when this was written); fill them in from the model card before fetching.",
+  "models": {
+    "anime-lama": {
+      "provider": "iopaint-lama",
+      "purpose": "inpainting hidden areas (LaMa fine-tuned on anime/manga)",
+      "license": "Apache-2.0 (IOPaint); LaMa weights Apache-2.0",
+      "loader_note": "TorchScript file loaded with torch.jit.load by IOPaint; pinned to the upstream MD5 IOPaint itself checks.",
+      "macos": "IOPaint runs with --device mps on Apple Silicon (repo archived Aug 2025, read-only but installable from PyPI).",
+      "files": [
+        {
+          "name": "anime-manga-big-lama.pt",
+          "url": "https://github.com/Sanster/models/releases/download/AnimeMangaInpainting/anime-manga-big-lama.pt",
+          "md5": "29f284f36a0a510bcacf39ecf4c4d54f"
+        }
+      ]
+    },
+    "big-lama": {
+      "provider": "iopaint-lama",
+      "purpose": "inpainting hidden areas (general LaMa)",
+      "license": "Apache-2.0",
+      "loader_note": "TorchScript, loaded by IOPaint; pinned to the upstream MD5.",
+      "macos": "IOPaint --device mps.",
+      "files": [
+        {
+          "name": "big-lama.pt",
+          "url": "https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt",
+          "md5": "e3aa4aaa15225a33ec84f9f4bc47e500"
+        }
+      ]
+    },
+    "sam2.1-hiera-base-plus": {
+      "provider": "sam2-refine",
+      "purpose": "promptable segmentation to refine part masks (not used by a provider yet)",
+      "license": "Apache-2.0",
+      "loader_note": "PyTorch checkpoint (pickle): only load with torch.load(weights_only=True). Meta publishes no hashes: trust-on-first-use.",
+      "macos": "Runs on MPS through PyTorch; no official Apple Silicon notes (the optional CUDA extension is skipped).",
+      "files": [
+        {
+          "name": "sam2.1_hiera_base_plus.pt",
+          "url": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_base_plus.pt"
+        }
+      ]
+    },
+    "see-through": {
+      "provider": "see-through",
+      "status": "unresolved",
+      "purpose": "AI layer decomposition of anime illustrations into up to 23 semantic layers (PSD)",
+      "license": "Apache-2.0 (code); check each weight repo's model card",
+      "hf_repos": ["layerdifforg/seethroughv0.0.2_layerdiff3d", "24yearsold/seethroughv0.0.1_marigold", "24yearsold/l2d_sam_iter2"],
+      "macos": "Documented for CUDA 12.8 and ROCm only; 12-16 GB VRAM at 1280 px (8 GB with NF4/block swap). MPS is undocumented and untested.",
+      "files": []
+    },
+    "qwen-image-layered": {
+      "provider": "qwen-image-layered",
+      "status": "unresolved",
+      "purpose": "diffusion-based RGBA layer decomposition (variable layer count, recursive)",
+      "license": "Apache-2.0",
+      "hf_repos": ["Qwen/Qwen-Image-Layered"],
+      "macos": "diffusers QwenImageLayeredPipeline; examples are CUDA bf16 only. Qwen-Image-class models need roughly 26-40 GB unified memory on Apple Silicon. Untested.",
+      "files": []
+    },
+    "liveportrait": {
+      "provider": "liveportrait-states",
+      "status": "unresolved",
+      "purpose": "expression states (eyes closed, mouth open) by re-animating the full portrait",
+      "license": "MIT code; bundled InsightFace detection models are non-commercial research only",
+      "hf_repos": ["KlingTeam/LivePortrait"],
+      "macos": "Humans mode supported on Apple Silicon with PYTORCH_ENABLE_MPS_FALLBACK=1 (about 20x slower than an RTX 4090). Trained on real faces; anime faces are not supported upstream.",
+      "files": []
+    }
+  }
+}

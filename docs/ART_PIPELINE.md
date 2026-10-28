@@ -2,8 +2,7 @@
 
 Goal: turn the existing design (`art/source/claude-chan_bust.webp`) into a professionally layered PSD, then into a rigged Cubism model that the app’s existing Live2D renderer loads. **AI tools speed up separation and inpainting; they do not produce a rig-ready PSD on their own, and nothing produces the rig.** Every stage below says what is automated, what is assisted, and what is manual.
 
-> **Status today (honest):** the source has been audited, the separation plan and palette are documented, and the layer manifest plus the `shojo_art` tooling (audit / scaffold / organize / validate) are written and tested. **No separated layers, PSD artwork or rigged model exist yet.** Those stages need the tools and people below.
-
+> **Status today (honest):** an automatic, resumable pipeline runs on the real artwork: `python -m shojo_art pipeline art/source/claude-chan_bust.webp`. It produces a 2048×2048, 25-layer PSD with PSD2Live/See-through names, including generated closed eyes and open mouth. The layers reproduce the source (99.9% coverage, mean error 0.8/255). It then stops at **rig: blocked**, because auto-rigging needs PSD2Live, which hasn't been built (see [PSD2LIVE.md](PSD2LIVE.md)). **No rigged model exists yet.** `art/decomposition/layer_motion_preview.mp4` moves the layers with rigid transforms only. It is not a Live2D rig. It shows the visible weak spots: light fringes along the hair-lock edges when they separate, small line fragments near the eyes, and a dark smear near the lower right wing.
 ---
 
 ## 0. Is the image suitable? (done, `art/audit/`)
@@ -140,7 +139,52 @@ Follow `docs/RIGGING_WORKFLOW.md`. Then: Settings → Model → import `.model3.
 
 Commercial Live2D illustration and rigging commissions are a common alternative. Hand the artist the source images, this document, the manifest and `RIGGING_WORKFLOW.md`.
 
-## 5. Sources
+## 5. Automatic runner, swappable providers, local AI options (macOS)
+
+```bash
+python -m shojo_art pipeline IMAGE [--work art/work/pipeline] [--providers see-through,classical] [--inpainter telea|iopaint-lama] [--until STAGE] [--force STAGE] [--status]
+python -m shojo_art providers            # what can run on this machine, and how far each provider is tested
+python -m shojo_art models list          # optional weights: licence, macOS notes, verified/missing
+python -m shojo_art models fetch ID      # download + hash check; never runs anything
+```
+
+**Stages:** audit → decompose → preview → validate → rig.
+- Each stage records its status, an input fingerprint, its outputs with sha256 hashes, and any error and traceback in `<work>/state.json`. The file is written after every transition.
+- A re-run skips stages whose inputs are unchanged and whose outputs are intact. After a failure (crash, full disk, a provider error) the re-run starts at the failed stage.
+- Changing options or damaging an output re-runs that stage and everything after it.
+- **Decompose falls back through providers in order:** an unavailable, crashing or *rejected* provider is skipped. "Rejected" means its layers don't reproduce the source: coverage below 98% or mean error above 12/255. Every attempt is recorded.
+- `rig` reports **blocked** (exit code 3), not failed, while PSD2Live is unapproved.
+
+**Providers** (`shojo_art/providers.py`). Everything after decomposition reads only the PSD, so a provider can be swapped without touching the rest:
+
+| Kind | Provider | Status |
+|---|---|---|
+| Decomposer | `classical` (built in, CPU, no weights) | Tested on the real art |
+| Decomposer | `psd-import`: a PSD made elsewhere, e.g. See-through run on another machine, organized into the Cubism structure | `organize` unit tests |
+| Decomposer | `see-through`: your own checkout via `SHOJO_SEETHROUGH_DIR`, run with a sanitized env | Not run: weights unresolved, no GPU here |
+| Inpainter | `telea` (OpenCV, built in) | Tested on the real art |
+| Inpainter | `iopaint-lama`: anime LaMa through the IOPaint CLI, `--device mps` | Adapter tested with a stub CLI only |
+| Expression states | `procedural` (drawn closed eyes, open mouth) | Tested on the real art |
+
+**Model weights** (`tools/art-pipeline/models.json`, stored in `~/.cache/claude-shojo/models`, never in git):
+- Every file is pinned to a hash. Unpinned files need `--trust-on-first-use`, which records the sha256 so later downloads must match it.
+- Entries marked `unresolved` (See-through, Qwen-Image-Layered, LivePortrait) live on Hugging Face, which this cloud session can't reach yet. Their file lists still need filling in.
+
+**Local AI options researched for Apple Silicon** (none run yet):
+
+| Need | Tool | macOS / Metal | Licence | Fit |
+|---|---|---|---|---|
+| Decomposition | See-through | CUDA/ROCm only documented, 12–16 GB VRAM at 1280 px (8 GB with NF4); MPS undocumented | Apache-2.0 code | Best fit (anime → Live2D layers); likely needs an NVIDIA machine, or a trial on MPS |
+| Decomposition | Qwen-Image-Layered (diffusers `QwenImageLayeredPipeline`) | CUDA examples only; Qwen-Image-class models need ~26–40 GB unified memory | Apache-2.0 | Generic RGBA layers, not Live2D parts; heavy |
+| Mask refinement | SAM 2.1 | PyTorch MPS (the optional CUDA extension is skipped) | Apache-2.0 | Could tighten part edges (the hair-lock fringes); not wired |
+| Inpainting | IOPaint + anime-manga LaMa | `--device mps` supported | Apache-2.0 (repo archived Aug 2025) | Drop-in for hidden areas (wired as `iopaint-lama`) |
+| Expression states | LivePortrait | Humans mode on Apple Silicon with `PYTORCH_ENABLE_MPS_FALLBACK=1`, ~20× slower than an RTX 4090 | MIT code; InsightFace detector non-commercial only | Trained on real faces, anime unsupported upstream; the procedural states stay the default |
+
+## 6. Sources
+- IOPaint: <https://github.com/Sanster/IOPaint>; LaMa weights URLs/MD5 from `iopaint/model/lama.py`
+- LivePortrait: <https://github.com/KlingTeam/LivePortrait> (LICENSE notes on InsightFace)
+- SAM 2: <https://github.com/facebookresearch/sam2>
+- Qwen-Image-Layered: <https://github.com/QwenLM/Qwen-Image-Layered>
 - See-through repository and README: <https://github.com/shitagaki-lab/see-through>
 - Live2D Cubism Editor 5.1: Auto Generation of Deformer / Auto Generation of Sway Motion: <https://docs.live2d.com/en/cubism-editor-manual/auto-generation-of-deformer/>, <https://www.live2d.com/en/cubism/update/update_5_1_00/>
 - Upscayl: <https://github.com/upscayl/upscayl>

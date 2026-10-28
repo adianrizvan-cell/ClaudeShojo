@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -691,7 +691,23 @@ def _resize_rgba(img: np.ndarray, size: Tuple[int, int]) -> np.ndarray:
 # --------------------------------------------------------------------------- main
 
 
-def decompose(source: Path, scale: int = 2) -> Decomposition:
+def procedural_states(H: int, W: int, lm: Landmarks, line_rgb, skin_rgb) -> Dict[str, np.ndarray]:
+    """Built-in expression states: drawn open mouth and closed-eye arcs."""
+    states = {"mouth open": _draw_open_mouth(H, W, lm.mouth, line_rgb, skin_rgb)}
+    for side in ("l", "r"):
+        states[f"eye close-{side}"] = _draw_closed_eye(H, W, lm.eye_box[side], line_rgb, side)
+    return states
+
+
+Inpaint = Callable[[np.ndarray, np.ndarray, np.ndarray], np.ndarray]
+StateGenerator = Callable[..., Dict[str, np.ndarray]]
+
+
+def decompose(source: Path, scale: int = 2, inpaint: Optional[Inpaint] = None, states: Optional[StateGenerator] = None) -> Decomposition:
+    """`inpaint(rgb, known, region) -> rgb` and `states(H, W, lm, line_rgb, skin_rgb)` are
+    swappable (see providers.py); the defaults are OpenCV Telea and `procedural_states`."""
+    inpaint = inpaint or _inpaint
+    states = states or procedural_states
     rgb = np.asarray(Image.open(source).convert("RGB")).copy()
     c = classify(rgb)
     lm = find_landmarks(c, rgb)
@@ -718,7 +734,7 @@ def decompose(source: Path, scale: int = 2) -> Decomposition:
             clean = (hsv[..., 2] > 0.88 * 255) & (hsv[..., 1] < 0.32 * 255)
             vis_all = vis
             vis = vis & ~under_features & clean
-            colors = _inpaint(rgb, vis, region)
+            colors = inpaint(rgb, vis, region)
             soft = cv2.GaussianBlur(colors, (0, 0), 6)
             refill = region & ~vis_all | (under_features & region)
             colors[refill] = soft[refill]
@@ -734,7 +750,7 @@ def decompose(source: Path, scale: int = 2) -> Decomposition:
             sclera = rgb[parts[name]] if parts[name].sum() > 20 else np.array([[250, 244, 240]])
             colors[region & ~vis] = np.median(sclera, 0).astype(np.uint8)
         else:
-            colors = _inpaint(rgb, vis, region) if (region & ~vis).any() else rgb
+            colors = inpaint(rgb, vis, region) if (region & ~vis).any() else rgb
         out = np.zeros((H, W, 4), np.uint8)
         out[..., :3] = colors
         out[..., 3] = np.where(region, 255, 0)
@@ -743,10 +759,12 @@ def decompose(source: Path, scale: int = 2) -> Decomposition:
 
     line_rgb = tuple(int(x) for x in np.median(rgb[c.line & lm.face_hull], 0)) if (c.line & lm.face_hull).any() else (80, 30, 25)
     skin_rgb = tuple(int(x) for x in np.median(rgb[lm.face], 0))
-    generated = ["mouth open", "eye close-l", "eye close-r"]
-    layers["mouth open"] = _draw_open_mouth(H, W, lm.mouth, line_rgb, skin_rgb)
-    for side in ("l", "r"):
-        layers[f"eye close-{side}"] = _draw_closed_eye(H, W, lm.eye_box[side], line_rgb, side)
+    generated = list(GENERATED_STATES)
+    made = states(H, W, lm, line_rgb, skin_rgb)
+    missing = [n for n in generated if n not in made or made[n].shape != (H, W, 4)]
+    if missing:
+        raise DecompositionError(f"state generator did not produce canvas-sized {', '.join(missing)}")
+    layers.update({n: made[n] for n in generated})
 
     hair_layers = [n for n in depth if n.startswith("front hair")]
     order = hair_layers + ["eye close-l", "eye close-r"] + [n for n in depth if n not in hair_layers and n != "mouth close"]

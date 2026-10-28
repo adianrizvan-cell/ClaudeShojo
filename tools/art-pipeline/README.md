@@ -16,6 +16,10 @@ pip install -r requirements.txt
 | `python -m shojo_art decompose IMAGE --out auto.psd [--scale 2] [--preview DIR]` | **Automatic decomposition**, no GPU or model weights (classical computer vision, about 45 s on CPU). Finds face, eyes (via catchlights), mouth, neck, horns, wings and torso. Splits hair into bangs, back hair and individual side locks along the line art, inpaints occluded areas inside each part's shape, and **generates** the missing open-mouth and closed-eye drawings. Writes a flat PSD named for See-through / PSD2Live (`front hair 2-l`, `irides-r`, `mouth open`, …). Works on clean, front-facing, cel-shaded busts; it raises a clear error when it can't find a landmark rather than guessing. |
 | `python -m shojo_art validate FINAL.psd [--manifest M] [--source IMAGE] [--json]` | Pre-Cubism gate: required parts present, no TODO/reference layers left, no enclosed holes in solid parts (unreconstructed areas), canvas size, no baked background. With `--source` it also checks **actual pixel content**: the composited layers must reproduce the source (coverage, mean colour error, spill), plus per-layer halos, stray specks and semi-transparent haze. Exit code 1 on errors. |
 
+| `python -m shojo_art pipeline IMAGE [--work DIR] [--providers see-through,classical]` | **Resumable runner**: audit → decompose (provider fallback, content gate) → preview → validate → rig. State, output hashes and errors in `DIR/state.json`; re-runs skip finished stages. Exit 0 done, 1 failed, 3 blocked (rig needs PSD2Live approval). |
+| `python -m shojo_art providers` | Which decomposers, inpainters and state generators can run here, and how far each is tested. |
+| `python -m shojo_art models list` / `models fetch ID [--trust-on-first-use]` | Optional AI weights from `models.json`: licence, macOS notes, hash-verified download into `~/.cache/claude-shojo/models`. |
+
 Run from the repository root with `PYTHONPATH=tools/art-pipeline python -m shojo_art …`, or `cd` here first.
 
 `scripts/annotate_bust.py` regenerates `art/audit/claude-chan_bust_separation-plan.png` and the palette swatch.
@@ -24,4 +28,4 @@ PSDs are written by a small built-in writer (`shojo_art/psd_writer.py`: 8-bit RG
 
 Use `--manifest layer_manifest_psd2live.json` for PSDs made by `decompose`.
 
-Tests: `pytest` (17 tests, including decomposition and content validation of the real source art).
+Tests: `pytest` (27 tests: decomposition and content validation of the real source art, provider fallback, stage recovery and resume, weight hash verification, the external-inpainter adapter).
