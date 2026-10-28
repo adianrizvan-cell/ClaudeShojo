@@ -1,4 +1,4 @@
-# Claude Shojo<img width="50" height="50" alt="image_2026-10-27_234322056-removebg-preview" src="https://github.com/user-attachments/assets/b28f6158-fd98-4d73-8d48-d3dda6bfdfb5" />
+# Claude Shojo
 
 
 A desktop VTuber companion for Claude. A transparent, always-on-top anime demon girl sits on your desktop and shows what Claude is doing: **thinking, working, waiting for your approval, speaking, done, or stuck**. She is driven by Claude Code hooks and an optional Anthropic API chat, and rendered with **Live2D Cubism** (Electron + React + TypeScript).
