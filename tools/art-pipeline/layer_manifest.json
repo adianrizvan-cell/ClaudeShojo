@@ -1,0 +1,99 @@
+{
+  "character": "Claude-chan",
+  "source": "art/source/claude-chan_bust.webp",
+  "notes": "Target layer structure for the Live2D PSD of the bust-up model. Groups and layers are listed front (top) to back (bottom). 'from' lists layer names produced by an automatic decomposition (See-through tags); layers without 'from' must be separated or drawn by hand. 'solid' layers must have no enclosed transparent holes (hidden areas reconstructed). L/R are the character's own left/right (L = viewer's right), matching See-through's -l/-r suffixes.",
+  "canvas": { "min_height": 3000, "recommended_height": 4096 },
+  "groups": [
+    {
+      "name": "Front Hair",
+      "layers": [
+        { "name": "ahoge_heart", "params": ["ParamAhoge"], "note": "Heart-shaped curl on top. Split from front hair." },
+        { "name": "hair_front_lock_eye", "params": ["ParamHairFront"], "note": "The single lock that crosses over her left (orange) eye. Separate it so the eye underneath can be completed and the lock can sway." },
+        { "name": "hair_front", "from": ["front hair", "hairf", "front_hair"], "required": true, "params": ["ParamHairFront"], "note": "Bangs, including the violet streak. Auto layer contains all front hair; split into hair_front_L/R plus the eye lock and ahoge." },
+        { "name": "hair_front_L", "params": ["ParamHairFront"], "note": "Left section of the bangs (split from hair_front)." },
+        { "name": "hair_front_R", "params": ["ParamHairFront"], "note": "Right section of the bangs (split from hair_front)." },
+        { "name": "hair_side_L", "required": true, "params": ["ParamHairSide"], "note": "Long face-framing strands falling over her left shoulder and chest. Reconstruct the blouse/vest behind them." },
+        { "name": "hair_side_R", "required": true, "params": ["ParamHairSide"], "note": "Long face-framing strands over her right shoulder and chest." }
+      ]
+    },
+    {
+      "name": "Eye L",
+      "layers": [
+        { "name": "eye_highlight_L", "params": ["ParamEyeBallX", "ParamEyeBallY"], "note": "White catchlights, split from the iris so they can stay put while the iris moves." },
+        { "name": "eyelash_upper_L", "from": ["eyelash-l"], "required": true, "params": ["ParamEyeLOpen", "ParamEyeLSmile"], "note": "Upper lash line and lid edge. Auto layer may include the lower lash; split it." },
+        { "name": "eyelash_lower_L", "params": ["ParamEyeLOpen"], "note": "Lower lash line." },
+        { "name": "eyelid_skin_L", "required": true, "params": ["ParamEyeLOpen"], "note": "Skin-coloured lid that covers the eye when closed. Must be drawn." },
+        { "name": "iris_L", "from": ["irides-l", "eyel_iris"], "required": true, "solid": true, "params": ["ParamEyeBallX", "ParamEyeBallY"], "note": "Orange-red iris (her left eye). Complete as a full ellipse: part of it is hidden under the hair lock." },
+        { "name": "eyewhite_L", "from": ["eyewhite-l"], "required": true, "solid": true, "params": ["ParamEyeLOpen"], "note": "Extend under the lids and under the hair lock." }
+      ]
+    },
+    {
+      "name": "Eye R",
+      "layers": [
+        { "name": "eye_highlight_R", "params": ["ParamEyeBallX", "ParamEyeBallY"], "note": "Catchlights, split from the iris." },
+        { "name": "eyelash_upper_R", "from": ["eyelash-r"], "required": true, "params": ["ParamEyeROpen", "ParamEyeRSmile"], "note": "Upper lash line." },
+        { "name": "eyelash_lower_R", "params": ["ParamEyeROpen"], "note": "Lower lash line." },
+        { "name": "eyelid_skin_R", "required": true, "params": ["ParamEyeROpen"], "note": "Closed-lid skin. Must be drawn." },
+        { "name": "iris_R", "from": ["irides-r", "eyer_iris"], "required": true, "solid": true, "params": ["ParamEyeBallX", "ParamEyeBallY"], "note": "Violet iris (her right eye), completed as a full ellipse." },
+        { "name": "eyewhite_R", "from": ["eyewhite-r"], "required": true, "solid": true, "params": ["ParamEyeROpen"], "note": "Extend under the lids." }
+      ]
+    },
+    {
+      "name": "Face",
+      "layers": [
+        { "name": "brow_L", "from": ["eyebrow-l", "browl"], "required": true, "params": ["ParamBrowLY", "ParamBrowLAngle", "ParamBrowLForm"], "note": "Mostly hidden by bangs; complete the full brow." },
+        { "name": "brow_R", "from": ["eyebrow-r", "browr"], "required": true, "params": ["ParamBrowRY", "ParamBrowRAngle", "ParamBrowRForm"], "note": "Complete the full brow." },
+        { "name": "sweat_drop", "params": ["ParamSweat"], "note": "Optional, from the expression sheet (surprised/worried)." },
+        { "name": "mouth_upper_lip", "from": ["mouth"], "required": true, "params": ["ParamMouthOpenY", "ParamMouthForm"], "note": "Auto layer is the closed smile line. Becomes the upper lip line." },
+        { "name": "mouth_lower_lip", "required": true, "params": ["ParamMouthOpenY", "ParamMouthForm"], "note": "Lower lip line/highlight. Must be drawn." },
+        { "name": "teeth_upper", "params": ["ParamMouthOpenY"], "note": "Must be drawn; clips to mouth_inside." },
+        { "name": "tongue", "params": ["ParamMouthOpenY", "ParamA", "ParamO"], "note": "Must be drawn; clips to mouth_inside." },
+        { "name": "mouth_inside", "required": true, "solid": true, "params": ["ParamMouthOpenY", "ParamMouthForm", "ParamA", "ParamI", "ParamU", "ParamE", "ParamO"], "note": "Dark mouth interior, drawn larger than the open mouth. Must be drawn." },
+        { "name": "nose", "from": ["nose"], "params": ["ParamAngleX", "ParamAngleY"] },
+        { "name": "blush", "params": ["ParamCheek"], "note": "Split the cheek blush from the face so its intensity can change." },
+        { "name": "face", "from": ["face"], "required": true, "solid": true, "params": ["ParamAngleX", "ParamAngleY", "ParamAngleZ"], "note": "Skin. Reconstruct under the bangs, eyes and mouth; extend the jaw edge slightly." }
+      ]
+    },
+    {
+      "name": "Head Back",
+      "layers": [
+        { "name": "horn_L", "from": ["headwear-l", "horns-l"], "required": true, "params": ["ParamAngleX", "ParamAngleY"], "note": "Cream horn with violet tip. Complete the base hidden by hair." },
+        { "name": "horn_R", "from": ["headwear-r", "horns-r"], "required": true, "params": ["ParamAngleX", "ParamAngleY"] },
+        { "name": "horns", "from": ["headwear"], "note": "Unsplit horns from the decomposition. Organizer splits into horn_L/horn_R when possible." },
+        { "name": "hair_back_strands_L", "params": ["ParamHairBack"], "note": "Long back strands on her left (violet ombre ends), separated for physics." },
+        { "name": "hair_back_strands_R", "params": ["ParamHairBack"], "note": "Long back strands on her right." },
+        { "name": "hair_back", "from": ["back hair", "hairb", "back_hair"], "required": true, "solid": true, "params": ["ParamHairBack"], "note": "Back hair mass. Reconstruct behind the head, neck and shoulders." }
+      ]
+    },
+    {
+      "name": "Body",
+      "layers": [
+        { "name": "bow_star_pin", "params": ["ParamBodyAngleX"], "note": "Gold star pin on the bow." },
+        { "name": "bow", "required": true, "params": ["ParamBowSway"], "note": "Brown ribbon bow at the collar. Split from neckwear." },
+        { "name": "choker", "from": ["neckwear"], "required": true, "params": ["ParamAngleX"], "note": "Thin choker with heart ring. Auto layer may include the bow; split it." },
+        { "name": "jabot", "required": true, "params": ["ParamBreath", "ParamJabot"], "note": "Layered cream ruffles. Split from the blouse." },
+        { "name": "collar", "params": ["ParamAngleX"], "note": "Embroidered collar points." },
+        { "name": "sleeve_ruffle_L", "params": ["ParamSleeve"], "note": "Brown-trimmed ruffles at the cuff." },
+        { "name": "sleeve_ruffle_R", "params": ["ParamSleeve"] },
+        { "name": "sleeve_L", "required": true, "params": ["ParamBodyAngleX"], "note": "Puffed short sleeve." },
+        { "name": "sleeve_R", "required": true, "params": ["ParamBodyAngleX"] },
+        { "name": "vest", "required": true, "params": ["ParamBreath", "ParamBodyAngleX"], "note": "Brown swirl-pattern bodice and straps. Extend downward: the source is cropped at the chest." },
+        { "name": "blouse", "from": ["topwear"], "required": true, "solid": true, "params": ["ParamBreath", "ParamBodyAngleX"], "note": "Auto layer contains the whole outfit top; split into blouse, vest, sleeves, jabot, collar." },
+        { "name": "neck", "from": ["neck"], "required": true, "solid": true, "params": ["ParamAngleX", "ParamAngleY"], "note": "Extend up behind the chin and down behind the collar." },
+        { "name": "arm_R_think", "params": ["ParamArmThink"], "note": "Optional: arm and hand for the hand-to-chin thinking pose (see the reference sheet). New art." }
+      ]
+    },
+    {
+      "name": "Wings",
+      "layers": [
+        { "name": "wing_L", "from": ["wings-l"], "required": true, "params": ["ParamWingL", "ParamWingMembraneL"], "note": "Her left wing (viewer's right). The tip is cropped by the frame: extend it." },
+        { "name": "wing_R", "from": ["wings-r"], "required": true, "params": ["ParamWingR", "ParamWingMembraneR"], "note": "Her right wing (viewer's left). The tip is cropped: extend it." },
+        { "name": "wings", "from": ["wings"], "note": "Unsplit wings from the decomposition. Organizer splits into wing_L/wing_R when possible." }
+      ]
+    }
+  ],
+  "split_rules": {
+    "horns": ["horn_L", "horn_R"],
+    "wings": ["wing_L", "wing_R"]
+  }
+}

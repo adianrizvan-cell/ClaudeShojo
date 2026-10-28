@@ -6,7 +6,7 @@ A desktop VTuber companion for Claude. A transparent, always-on-top anime demon 
 
 ![States](docs/images/placeholder-states.png)
 
-> **Honest status of the art:** the app ships with a **development placeholder**, a layered SVG puppet driven by the same parameters as a Live2D rig. It is **not** a Live2D model. The real model must be illustrated as a layered PSD and rigged in Live2D Cubism Editor. Specs are in [`docs/CHARACTER_DESIGN.md`](docs/CHARACTER_DESIGN.md) and [`docs/RIGGING_WORKFLOW.md`](docs/RIGGING_WORKFLOW.md). The Live2D **loading and rendering pipeline is complete and tested** with an official Cubism sample model.
+> **Honest status of the art:** the character design exists as artwork (`art/source/`). It has been audited for layer separation, and the production pipeline is specified and partly tooled ([`docs/ART_PIPELINE.md`](docs/ART_PIPELINE.md)). **No layered PSD or rigged Live2D model of her exists yet.** Until it does, the app runs an older SVG **development placeholder** (shown above) that does not match the final design and is not a Live2D model. The Live2D **loading and rendering pipeline is complete and tested** with an official Cubism sample model.
 
 ## What works today vs. what needs external input
 
@@ -21,7 +21,9 @@ A desktop VTuber companion for Claude. A transparent, always-on-top anime demon 
 | Claude Code integration via official hooks (installer, self-test, privacy toggle) | ✅ Verified against real Claude Code 2.1.312 hook payloads |
 | Anthropic API chat (streaming, key stored with OS encryption in main process only) | ✅ Unit-tested with a mocked client; **needs your API key** for real use |
 | **Live2D Cubism Core** (`live2dcubismcore.min.js`) | ⚠️ **You supply it** (proprietary). Download it from Live2D, then Settings → Model |
-| **The rigged Claude-chan model** (PSD + Cubism project + exported `.moc3`, textures, physics, expressions) | ⚠️ **Requires an illustrator and a Live2D rigger** using the specs in `docs/` |
+| Character design artwork + source audit + separation plan + layer manifest | ✅ `art/source/`, `art/audit/`, [`docs/CHARACTER_DESIGN.md`](docs/CHARACTER_DESIGN.md) |
+| Art pipeline tooling: audit, scaffold PSD, organize See-through output, validate PSD before Cubism | ✅ `tools/art-pipeline/` (Python, tested) |
+| **Layered PSD and the rigged Claude-chan model** (`.moc3`, textures, physics, expressions) | ⚠️ **Not created yet.** Needs AI decomposition (GPU) plus manual separation, drawing and Live2D rigging: [`docs/ART_PIPELINE.md`](docs/ART_PIPELINE.md), [`docs/RIGGING_WORKFLOW.md`](docs/RIGGING_WORKFLOW.md) |
 | Windows installer | ⚙️ `npm run dist:win` configured. Packaging verified on Linux (`--dir`); build the Windows installer on Windows |
 
 ## Quick start

@@ -1,0 +1,42 @@
+{
+  "file": "art/source/claude-chan_bust.webp",
+  "format": "WEBP",
+  "width": 1024,
+  "height": 1024,
+  "has_alpha": false,
+  "background": "gradient",
+  "background_variation": 37.0,
+  "figure_bbox": [
+    0,
+    23,
+    1024,
+    1024
+  ],
+  "figure_coverage": 0.611,
+  "cropped_edges": {
+    "bottom": {
+      "fraction": 0.846,
+      "from": 49,
+      "to": 988
+    },
+    "left": {
+      "fraction": 0.045,
+      "from": 631,
+      "to": 676
+    },
+    "right": {
+      "fraction": 0.045,
+      "from": 630,
+      "to": 675
+    }
+  },
+  "recommended_upscale": 4,
+  "issues": [
+    "Resolution 1024x1024 is below the ~3000-4096 px Live2D working size: upscale x4 with an anime-tuned upscaler before separation.",
+    "Background is a gradient, not flat: use a matting/background-removal step rather than a colour key.",
+    "Figure is cropped by the bottom edge (85% of that edge): extend the canvas and complete the cut-off parts (outpaint + manual check).",
+    "Figure is cropped by the left edge (4% of that edge): extend the canvas and complete the cut-off parts (outpaint + manual check).",
+    "Figure is cropped by the right edge (4% of that edge): extend the canvas and complete the cut-off parts (outpaint + manual check).",
+    "Lossy WEBP source: compression noise along line art will need cleanup after upscaling."
+  ]
+}

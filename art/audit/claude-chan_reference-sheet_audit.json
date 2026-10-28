@@ -1,0 +1,30 @@
+{
+  "file": "art/source/claude-chan_reference-sheet.jpg",
+  "format": "JPEG",
+  "width": 1024,
+  "height": 1024,
+  "has_alpha": false,
+  "background": "gradient",
+  "background_variation": 98.3,
+  "figure_bbox": [
+    15,
+    0,
+    998,
+    983
+  ],
+  "figure_coverage": 0.345,
+  "cropped_edges": {
+    "top": {
+      "fraction": 0.056,
+      "from": 941,
+      "to": 997
+    }
+  },
+  "recommended_upscale": 4,
+  "issues": [
+    "Resolution 1024x1024 is below the ~3000-4096 px Live2D working size: upscale x4 with an anime-tuned upscaler before separation.",
+    "Background is a gradient, not flat: use a matting/background-removal step rather than a colour key.",
+    "Figure is cropped by the top edge (6% of that edge): extend the canvas and complete the cut-off parts (outpaint + manual check).",
+    "Lossy JPEG source: compression noise along line art will need cleanup after upscaling."
+  ]
+}

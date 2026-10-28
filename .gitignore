@@ -11,3 +11,8 @@ models/*
 !models/README.md
 test-results/
 *.tsbuildinfo
+# Art pipeline working files (large PSDs/upscales) and Python envs
+art/work/
+.venv/
+__pycache__/
+.pytest_cache/
