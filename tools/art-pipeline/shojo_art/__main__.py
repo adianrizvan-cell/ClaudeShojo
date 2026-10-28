@@ -32,9 +32,16 @@ def main(argv=None) -> int:
     o.add_argument("--out", type=Path, required=True)
     o.add_argument("--manifest", type=Path)
 
+    d = sub.add_parser("decompose", help="Automatic layer decomposition of a front-facing anime bust (no GPU, no model weights)")
+    d.add_argument("image", type=Path)
+    d.add_argument("--out", type=Path, required=True, help="output PSD (PSD2Live / See-through layer names)")
+    d.add_argument("--scale", type=int, default=2, help="canvas scale (Lanczos resampling, not AI upscaling)")
+    d.add_argument("--preview", type=Path, help="folder for ownership map, layer sheet and report JSON")
+
     v = sub.add_parser("validate", help="Pre-flight checks before importing a PSD into Cubism Editor")
     v.add_argument("psd", type=Path)
     v.add_argument("--manifest", type=Path)
+    v.add_argument("--source", type=Path, help="original artwork: also check pixel content (fidelity, coverage, halos, specks)")
     v.add_argument("--json", action="store_true")
 
     args = p.parse_args(argv)
@@ -58,8 +65,23 @@ def main(argv=None) -> int:
         print(f"{len(r['todo'])} layers still need manual work: {', '.join(r['todo'])}")
         print(f"written: {args.out}")
         return 0
+    if args.cmd == "decompose":
+        from .decompose import decompose, preview, report, write_decomposition
+
+        dec = decompose(args.image, scale=args.scale)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        write_decomposition(dec, args.out)
+        rep = report(dec)
+        if args.preview:
+            files = preview(dec, args.preview, args.out.stem)
+            (args.preview / f"{args.out.stem}_report.json").write_text(json.dumps(rep, indent=2))
+            print("preview:", ", ".join(str(f) for f in files))
+        print(f"{len(dec.order)} layers ({', '.join(dec.generated)} generated) → {args.out}")
+        for n in dec.notes:
+            print(f"  ! {n}")
+        return 0
     if args.cmd == "validate":
-        r = validate(args.psd, args.manifest)
+        r = validate(args.psd, args.manifest, source=args.source)
         if args.json:
             print(json.dumps(r, indent=2))
         else:
@@ -68,6 +90,9 @@ def main(argv=None) -> int:
                 print(f"  ✘ {e}")
             for w in r["warnings"]:
                 print(f"  ! {w}")
+            if r.get("content"):
+                c = r["content"]
+                print(f"  content: coverage {c['coverage']*100:.1f}%, mean error {c['mean_abs_error']}/255, spill {c['spill']*100:.2f}%")
             print("READY for Cubism import" if r["ok"] else f"NOT ready: {len(r['errors'])} error(s)")
         return 0 if r["ok"] else 1
     return 2

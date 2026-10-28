@@ -1,0 +1,145 @@
+{
+  "canvas": [
+    2048,
+    2048
+  ],
+  "layers": [
+    "front hair",
+    "front hair 2-l",
+    "front hair 3-l",
+    "front hair 4-l",
+    "front hair 2-r",
+    "front hair 3-r",
+    "front hair 4-r",
+    "eye close-l",
+    "eye close-r",
+    "eyelash-l",
+    "eyelash-r",
+    "irides-l",
+    "irides-r",
+    "eyewhite-l",
+    "eyewhite-r",
+    "mouth open",
+    "mouth close",
+    "face",
+    "headwear-l",
+    "headwear-r",
+    "topwear",
+    "neck",
+    "back hair",
+    "wings-l",
+    "wings-r"
+  ],
+  "generated": [
+    "mouth open",
+    "eye close-l",
+    "eye close-r"
+  ],
+  "inpainted_fraction": {
+    "front hair": 0.0,
+    "front hair 2-l": 0.0,
+    "front hair 3-l": 0.0,
+    "front hair 4-l": 0.0,
+    "front hair 2-r": 0.0,
+    "front hair 3-r": 0.0,
+    "front hair 4-r": 0.0,
+    "eyelash-l": 0.0,
+    "eyelash-r": 0.0,
+    "irides-l": 0.007,
+    "irides-r": 0.068,
+    "eyewhite-l": 0.904,
+    "eyewhite-r": 0.801,
+    "mouth close": 0.0,
+    "face": 0.612,
+    "headwear-l": 0.0,
+    "headwear-r": 0.0,
+    "topwear": 0.283,
+    "neck": 0.499,
+    "back hair": 0.785,
+    "wings-l": 0.225,
+    "wings-r": 0.223
+  },
+  "landmarks": {
+    "face": [
+      372,
+      370,
+      648,
+      602
+    ],
+    "eyes": {
+      "l": [
+        514,
+        372,
+        642,
+        458
+      ],
+      "r": [
+        375,
+        382,
+        503,
+        468
+      ]
+    },
+    "iris": {
+      "l": [
+        578.5,
+        420.9,
+        40.0,
+        50.7,
+        0.0
+      ],
+      "r": [
+        439.2,
+        430.8,
+        40.0,
+        50.7,
+        0.0
+      ]
+    },
+    "mouth": [
+      478,
+      527,
+      548,
+      532
+    ],
+    "neck": [
+      448,
+      570,
+      563,
+      658
+    ],
+    "horns": {
+      "l": [
+        656,
+        81,
+        729,
+        258
+      ],
+      "r": [
+        297,
+        79,
+        371,
+        254
+      ]
+    },
+    "wings": {
+      "l": [
+        737,
+        422,
+        1024,
+        794
+      ],
+      "r": [
+        0,
+        423,
+        275,
+        769
+      ]
+    },
+    "center_x": 505.1,
+    "eye_y": 425.9,
+    "chin_y": 601.0,
+    "notes": []
+  },
+  "notes": []
+}
