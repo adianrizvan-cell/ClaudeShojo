@@ -1,0 +1,170 @@
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { delimiter, dirname, join } from 'node:path'
+import { CLAUDE_CODE_HOOK_EVENTS, hookEntryFor } from '@shared/claudeCode'
+
+/** Every command we install contains this marker, so we only ever touch our own entries. */
+export const HOOK_MARKER = 'claude-shojo-hook'
+
+
+export type HookRuntime = { kind: 'node'; nodePath: string } | { kind: 'electron'; execPath: string }
+
+type Json = Record<string, unknown>
+interface HookCommand {
+  type: string
+  command?: string
+  async?: boolean
+  timeout?: number
+}
+interface MatcherGroup {
+  matcher?: string
+  hooks?: HookCommand[]
+}
+
+const fwd = (p: string): string => p.replace(/\\/g, '/')
+const q = (p: string): string => `"${fwd(p).replace(/"/g, '\\"')}"`
+
+export function buildHookCommand(runtime: HookRuntime, scriptPath: string): string {
+  if (runtime.kind === 'node') {
+    const node = runtime.nodePath === 'node' ? 'node' : q(runtime.nodePath)
+    return `${node} ${q(scriptPath)}`
+  }
+  // Electron's own binary can act as Node. POSIX-shell env prefix: Claude Code runs hook
+  // commands through bash (Git Bash on Windows).
+  return `ELECTRON_RUN_AS_NODE=1 ${q(runtime.execPath)} ${q(scriptPath)}`
+}
+
+function isOurs(h: HookCommand): boolean {
+  return typeof h?.command === 'string' && h.command.includes(HOOK_MARKER)
+}
+
+/** Return a copy of Claude Code settings with all Claude Shojo hooks removed. */
+export function removeShojoHooks(settings: Json): Json {
+  const out: Json = structuredClone(settings)
+  const hooks = out.hooks as Record<string, MatcherGroup[]> | undefined
+  if (!hooks || typeof hooks !== 'object') return out
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!Array.isArray(groups)) continue
+    const kept = groups
+      .map((g) => (Array.isArray(g?.hooks) ? { ...g, hooks: g.hooks.filter((h) => !isOurs(h)) } : g))
+      .filter((g) => !Array.isArray(g?.hooks) || g.hooks.length > 0)
+    if (kept.length) hooks[event] = kept
+    else delete hooks[event]
+  }
+  if (Object.keys(hooks).length === 0) delete out.hooks
+  return out
+}
+
+/** Return a copy of Claude Code settings with Claude Shojo hooks (re)installed. Idempotent. */
+export function addShojoHooks(settings: Json, command: string): Json {
+  const out = removeShojoHooks(settings)
+  const hooks = ((out.hooks as Record<string, MatcherGroup[]>) ??= {})
+  for (const event of CLAUDE_CODE_HOOK_EVENTS) {
+    hooks[event] = [...(Array.isArray(hooks[event]) ? hooks[event] : []), hookEntryFor(event, command)]
+  }
+  return out
+}
+
+export function listShojoHookEvents(settings: Json): string[] {
+  const hooks = settings.hooks as Record<string, MatcherGroup[]> | undefined
+  if (!hooks || typeof hooks !== 'object') return []
+  return Object.entries(hooks)
+    .filter(([, groups]) => Array.isArray(groups) && groups.some((g) => g?.hooks?.some(isOurs)))
+    .map(([e]) => e)
+}
+
+/** Find an executable on PATH (honours PATHEXT on Windows). */
+export function findOnPath(name: string, env: NodeJS.ProcessEnv = process.env, platform = process.platform): string | null {
+  const dirs = (env.PATH ?? env.Path ?? '').split(platform === 'win32' ? ';' : delimiter).filter(Boolean)
+  const exts = platform === 'win32' ? (env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';') : ['']
+  for (const d of dirs) {
+    for (const ext of exts) {
+      const candidate = join(d, name + ext.toLowerCase())
+      const candidateUpper = join(d, name + ext)
+      for (const c of [candidate, candidateUpper]) {
+        try {
+          if (statSync(c).isFile()) return c
+        } catch {
+          // not here
+        }
+      }
+    }
+  }
+  return null
+}
+
+export interface HookInstallerOptions {
+  settingsPath: string
+  /** ~/.claude-shojo — the hook script is copied here so app updates/moves don't break it. */
+  homeDir: string
+  hookSourcePath: string
+  runtime: HookRuntime
+}
+
+export class HookInstaller {
+  constructor(private readonly opts: HookInstallerOptions) {}
+
+  get installedScriptPath(): string {
+    return join(this.opts.homeDir, `${HOOK_MARKER}.cjs`)
+  }
+
+  get command(): string {
+    return buildHookCommand(this.opts.runtime, this.installedScriptPath)
+  }
+
+  get runtimeKind(): HookRuntime['kind'] {
+    return this.opts.runtime.kind
+  }
+
+  private readSettings(): Json {
+    if (!existsSync(this.opts.settingsPath)) return {}
+    const text = readFileSync(this.opts.settingsPath, 'utf8')
+    if (!text.trim()) return {}
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      throw new Error(
+        `${this.opts.settingsPath} is not valid JSON, so it was left untouched. Fix it or add the hooks manually (see docs/CLAUDE_CODE_INTEGRATION.md).`
+      )
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(`${this.opts.settingsPath} does not contain a JSON object.`)
+    }
+    return parsed as Json
+  }
+
+  private writeSettings(next: Json): string | undefined {
+    mkdirSync(dirname(this.opts.settingsPath), { recursive: true })
+    let backupPath: string | undefined
+    if (existsSync(this.opts.settingsPath)) {
+      backupPath = `${this.opts.settingsPath}.shojo-backup-${new Date().toISOString().replace(/[:.]/g, '-')}`
+      copyFileSync(this.opts.settingsPath, backupPath)
+    }
+    const tmp = `${this.opts.settingsPath}.shojo-tmp`
+    writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n', 'utf8')
+    renameSync(tmp, this.opts.settingsPath)
+    return backupPath
+  }
+
+  status(): { installed: boolean; events: string[] } {
+    try {
+      const events = listShojoHookEvents(this.readSettings())
+      return { installed: events.length > 0, events }
+    } catch {
+      return { installed: false, events: [] }
+    }
+  }
+
+  install(): { backupPath?: string } {
+    mkdirSync(this.opts.homeDir, { recursive: true })
+    copyFileSync(this.opts.hookSourcePath, this.installedScriptPath)
+    const current = this.readSettings()
+    return { backupPath: this.writeSettings(addShojoHooks(current, this.command)) }
+  }
+
+  uninstall(): void {
+    const current = this.readSettings()
+    if (listShojoHookEvents(current).length === 0) return
+    this.writeSettings(removeShojoHooks(current))
+  }
+}

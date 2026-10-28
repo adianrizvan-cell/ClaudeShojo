@@ -1,0 +1,220 @@
+:root {
+  --coral: #e8734a;
+  --coral-soft: #ffb38a;
+  --plum: #3b2250;
+  --plum-deep: #24152f;
+  --cream: #fff6ea;
+  --violet: #8e5bd6;
+  font-family: 'Segoe UI', system-ui, -apple-system, 'Noto Sans', sans-serif;
+}
+
+html,
+body.avatar-body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  user-select: none;
+}
+
+.avatar-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+
+/* The character occupies the lower part; the top is headroom for the speech bubble. */
+.stage {
+  position: absolute;
+  inset: 18% 0 0 0;
+}
+
+.placeholder-root,
+.placeholder-svg,
+.live2d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.placeholder-svg #character {
+  cursor: grab;
+}
+
+/* ---- Speech bubble ---- */
+.bubble {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 28px);
+  min-width: 64px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 249, 241, 0.96);
+  color: var(--plum);
+  border: 2px solid var(--coral-soft);
+  box-shadow: 0 4px 14px rgba(59, 34, 80, 0.18);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  animation: pop 0.22s ease-out;
+  z-index: 3;
+}
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  border-right: 2px solid var(--coral-soft);
+  border-bottom: 2px solid var(--coral-soft);
+  transform: translateX(-50%) rotate(45deg);
+}
+.bubble-text {
+  max-height: 5.4em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.bubble-reply {
+  text-align: left;
+}
+.bubble-error {
+  border-color: #ff8f8f;
+  color: #7a1f2b;
+}
+.bubble-meta {
+  margin-top: 3px;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  opacity: 0.55;
+  text-transform: lowercase;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px) scale(0.96);
+  }
+}
+
+/* ---- Hover toolbar ---- */
+.toolbar {
+  position: absolute;
+  right: 6px;
+  top: 34%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(6px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+  z-index: 4;
+}
+.is-hover .toolbar {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+.toolbar button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  background: rgba(59, 34, 80, 0.82);
+  color: #fff4ea;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(36, 21, 47, 0.3);
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+.toolbar button:hover {
+  background: var(--coral);
+  transform: scale(1.08);
+}
+.toolbar button.danger:hover {
+  background: #c8434f;
+}
+
+/* ---- Badges, overlays ---- */
+.badges {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 2;
+}
+.badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(36, 21, 47, 0.75);
+  color: #fff4ea;
+  width: fit-content;
+}
+.badge-warn {
+  background: rgba(232, 115, 74, 0.9);
+}
+
+.overlay {
+  position: absolute;
+  inset: 30% 12px auto 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(36, 21, 47, 0.78);
+  color: #fff4ea;
+  font-size: 12.5px;
+  text-align: center;
+  z-index: 5;
+}
+.overlay-error button {
+  border: none;
+  border-radius: 99px;
+  padding: 6px 14px;
+  background: var(--coral);
+  color: white;
+  cursor: pointer;
+}
+.spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: var(--coral-soft);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble,
+  .toolbar {
+    animation: none;
+    transition: none;
+  }
+}

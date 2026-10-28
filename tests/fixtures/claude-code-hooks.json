@@ -1,0 +1,166 @@
+{
+  "_comment": "Real payloads captured from Claude Code 2.1.312 hooks (sanitized). See tests/claudeCode.test.ts.",
+  "events": [
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "hook_event_name": "SessionStart",
+      "source": "startup"
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "permission_mode": "default",
+      "hook_event_name": "UserPromptSubmit",
+      "prompt": "(prompt redacted)"
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "permission_mode": "default",
+      "effort": {
+        "level": "medium"
+      },
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo shojo-hook-test",
+        "description": "Echo the test string"
+      },
+      "tool_use_id": "toolu_fixture"
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "permission_mode": "default",
+      "effort": {
+        "level": "medium"
+      },
+      "hook_event_name": "PostToolUse",
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo shojo-hook-test",
+        "description": "Echo the test string"
+      },
+      "tool_response": {
+        "stdout": "shojo-hook-test",
+        "stderr": "",
+        "interrupted": false,
+        "isImage": false,
+        "noOutputExpected": false
+      },
+      "tool_use_id": "toolu_fixture",
+      "duration_ms": 91
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "permission_mode": "default",
+      "effort": {
+        "level": "medium"
+      },
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Read",
+      "tool_input": {
+        "file_path": "/home/user/project/work/notes.txt"
+      },
+      "tool_use_id": "toolu_fixture"
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "permission_mode": "default",
+      "effort": {
+        "level": "medium"
+      },
+      "hook_event_name": "PostToolUseFailure",
+      "tool_name": "Read",
+      "tool_input": {
+        "file_path": "/home/user/project/work/notes.txt"
+      },
+      "tool_use_id": "toolu_fixture",
+      "error": "File does not exist. Note: your current working directory is /home/user/project/work.",
+      "is_interrupt": false,
+      "duration_ms": 5
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "permission_mode": "default",
+      "effort": {
+        "level": "medium"
+      },
+      "hook_event_name": "PreToolUse",
+      "tool_name": "Read",
+      "tool_input": {
+        "file_path": "/home/user/project/work/notes.txt"
+      },
+      "tool_use_id": "toolu_fixture"
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "permission_mode": "default",
+      "effort": {
+        "level": "medium"
+      },
+      "hook_event_name": "PostToolUseFailure",
+      "tool_name": "Read",
+      "tool_input": {
+        "file_path": "/home/user/project/work/notes.txt"
+      },
+      "tool_use_id": "toolu_fixture",
+      "error": "File does not exist. Note: your current working directory is /home/user/project/work.",
+      "is_interrupt": false,
+      "duration_ms": 11
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "permission_mode": "default",
+      "effort": {
+        "level": "medium"
+      },
+      "hook_event_name": "Stop",
+      "stop_hook_active": false,
+      "last_assistant_message": "done",
+      "background_tasks": [],
+      "session_crons": []
+    },
+    {
+      "session_id": "11111111-2222-3333-4444-555555555555",
+      "transcript_path": "/home/user/.claude/projects/-home-user-project/session.jsonl",
+      "cwd": "/home/user/project/work",
+      "scratchpad_dir": "/tmp/scratch",
+      "prompt_id": "prompt-1",
+      "hook_event_name": "SessionEnd",
+      "reason": "other"
+    }
+  ]
+}
