@@ -42,23 +42,39 @@ def font(size):
     return ImageFont.load_default()
 
 
-def affine(img: Image.Image, angle_deg: float, pivot, dx=0.0, dy=0.0, sx=1.0, sy=1.0) -> Image.Image:
-    """Rotate/scale about `pivot`, then translate. PIL wants the output→input mapping."""
+def mat(angle_deg: float = 0.0, pivot=(0.0, 0.0), dx=0.0, dy=0.0, sx=1.0, sy=1.0) -> np.ndarray:
+    """Forward 3x3 transform: rotate/scale about `pivot`, then translate."""
     a = math.radians(angle_deg)
-    cos, sin = math.cos(a), math.sin(a)
     px, py = pivot
-    # forward: p' = R·S·(p - pivot) + pivot + t   →   inverse: p = S⁻¹·R⁻¹·(p' - pivot - t) + pivot
-    m00, m01 = cos / sx, sin / sx
-    m10, m11 = -sin / sy, cos / sy
-    ox, oy = -px - dx, -py - dy
-    c = m00 * ox + m01 * oy + px
-    f = m10 * ox + m11 * oy + py
-    return img.transform(img.size, Image.AFFINE, (m00, m01, c, m10, m11, f), resample=Image.BICUBIC)
+    to = np.array([[1, 0, -px], [0, 1, -py], [0, 0, 1]], float)
+    rs = np.array([[math.cos(a) * sx, -math.sin(a) * sy, 0], [math.sin(a) * sx, math.cos(a) * sy, 0], [0, 0, 1]], float)
+    back = np.array([[1, 0, px + dx], [0, 1, py + dy], [0, 0, 1]], float)
+    return back @ rs @ to
+
+
+def place(img: Image.Image, box, fwd: np.ndarray, W: int, H: int):
+    """Transform the layer's bbox crop by `fwd` (canvas coords) in a single resample.
+
+    Only the transformed bbox is rendered, not the whole canvas; composing all of a
+    layer's transforms into one matrix also avoids re-sampling the edges several times.
+    Returns (image, (ox, oy)) or None when it lands off-canvas.
+    """
+    x0, y0, x1, y1 = box
+    corners = fwd @ np.array([[x0, x1, x0, x1], [y0, y0, y1, y1], [1, 1, 1, 1]], float)
+    ox, oy = max(0, int(math.floor(corners[0].min())) - 2), max(0, int(math.floor(corners[1].min())) - 2)
+    ex, ey = min(W, int(math.ceil(corners[0].max())) + 3), min(H, int(math.ceil(corners[1].max())) + 3)
+    if ex <= ox or ey <= oy:
+        return None
+    # output local (u, v) → canvas (u+ox, v+oy) → source canvas via fwd⁻¹ → crop (−x0, −y0)
+    m = np.array([[1, 0, -x0], [0, 1, -y0], [0, 0, 1]], float) @ np.linalg.inv(fwd) @ np.array([[1, 0, ox], [0, 1, oy], [0, 0, 1]], float)
+    out = img.crop((x0, y0, x1, y1)).transform((ex - ox, ey - oy), Image.AFFINE, tuple(m[:2].ravel()), resample=Image.BICUBIC)
+    return out, (ox, oy)
 
 
 def bbox(a: np.ndarray):
+    """Inclusive-exclusive (x0, y0, x1, y1) of a layer's visible pixels."""
     ys, xs = np.nonzero(a[..., 3] > 0)
-    return xs.min(), ys.min(), xs.max(), ys.max()
+    return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
 
 
 def main():
@@ -75,8 +91,9 @@ def main():
     span = lm["chin_y"] - lm["eye_y"]
     neck_pivot = (lm["center_x"], lm["chin_y"] + 0.15 * span)
     pivots = {}
+    boxes = {n: bbox(d.layers[n]) for n in d.order}
     for n in d.order:
-        x0, y0, x1, y1 = bbox(d.layers[n])
+        x0, y0, x1, y1 = boxes[n]
         if n.startswith("front hair "):
             pivots[n] = ((x0 + x1) / 2, y0)  # locks hang from their top
         elif n.startswith("wings-"):
@@ -114,30 +131,35 @@ def main():
                 continue
             if n == "mouth close" and mouth >= 0.15:
                 continue
-            img = L[n]
+            box = boxes[n]
             dy_body = -breath
             if base in HEAD or n.startswith("front hair"):
                 par = DEPTH.get("mouth" if n.startswith("mouth") else base, 0.5) * head_x
                 ex, ey = (glance if base == "irides" else (0, 0))
-                if n == "mouth open":
-                    x0, y0, x1, y1 = bbox(d.layers[n])
-                    img = affine(img, 0, ((x0 + x1) / 2, y0), sy=0.35 + 0.65 * mouth)
+                fwd = mat(head_z, neck_pivot, dx=par + ex, dy=dy_body + ey)
                 if n.startswith("front hair ") and n in pivots:
                     lag = 2.2 * math.sin(2 * math.pi * 0.5 * t + hash(n) % 7) + 0.6 * head_z
-                    img = affine(img, lag, pivots[n])
-                img = affine(img, head_z, neck_pivot, dx=par + ex, dy=dy_body + ey)
-                if base == "eyewhite":
-                    eyewhite_mask[n[-1]] = img.getchannel("A")
-                if base == "irides" and n[-1] in eyewhite_mask:
-                    # The eye white is the clip mask: irises only show inside the eye opening.
-                    a = np.minimum(np.asarray(img.getchannel("A")), np.asarray(eyewhite_mask[n[-1]]))
-                    img.putalpha(Image.fromarray(a))
+                    fwd = fwd @ mat(lag, pivots[n])
+                if n == "mouth open":
+                    fwd = fwd @ mat(0, ((box[0] + box[2]) / 2, box[1]), sy=0.35 + 0.65 * mouth)
             elif n.startswith("wings-"):
                 flap = 7 * math.sin(2 * math.pi * 0.6 * t) * (1 if n.endswith("-l") else -1)
-                img = affine(img, flap, pivots[n], dy=dy_body)
+                fwd = mat(flap, pivots[n], dy=dy_body)
             else:
-                img = affine(img, 0, (0, 0), dy=dy_body * (0.6 if n == "neck" else 1.0))
-            frame.alpha_composite(img)
+                fwd = mat(dy=dy_body * (0.6 if n == "neck" else 1.0))
+            placed = place(L[n], box, fwd, W, H)
+            if placed is None:
+                continue
+            img, (ox, oy) = placed
+            if base == "eyewhite":
+                full = Image.new("L", (W, H), 0)
+                full.paste(img.getchannel("A"), (ox, oy))
+                eyewhite_mask[n[-1]] = full
+            if base == "irides" and n[-1] in eyewhite_mask:
+                # The eye white is the clip mask: irises only show inside the eye opening.
+                clip = eyewhite_mask[n[-1]].crop((ox, oy, ox + img.width, oy + img.height))
+                img.putalpha(Image.fromarray(np.minimum(np.asarray(img.getchannel("A")), np.asarray(clip))))
+            frame.alpha_composite(img, dest=(ox, oy))
 
         out = frame.convert("RGB").resize((args.size, args.size), Image.LANCZOS)
         dr = ImageDraw.Draw(out)
