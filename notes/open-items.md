@@ -18,6 +18,8 @@ Up: [Claude Shojo notes](README.md)
 
 The workflow token can't publish a release whose tag points at a commit that changes `.github/workflows/` (build-6 failed this way). Run *Release* again after any later commit that doesn't touch workflows.
 
+To publish a version: Actions → *Release* → *Run workflow* with a version (e.g. `1.0.1`), from a commit that doesn't change workflows. It creates the `v…` tag, publishes a full release and deletes the `build-*` test builds. Pushing a `v*` tag works too.
+
 ## Needs your decision
 
 - **Remove the macOS warning completely:** requires Apple's Developer Program ($99/year) for notarization; the workflow can be extended with your certificate as secrets.
