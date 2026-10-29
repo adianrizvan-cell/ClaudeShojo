@@ -49,7 +49,8 @@ body.avatar-body,
 /* ---- Speech bubble ---- */
 .bubble {
   position: absolute;
-  top: 6px;
+  /* anchored above her head (--head-top is set by the renderer), never off the top */
+  bottom: min(calc(100% - var(--head-top, 18%) + 12px), calc(100% - 96px));
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100% - 28px);
@@ -256,8 +257,8 @@ body.avatar-body,
 /* ---- Chat button above her head ---- */
 .chat-bubble-button {
   position: absolute;
-  top: 9%;
-  right: 20%;
+  bottom: calc(100% - var(--head-top, 18%) - 6px);
+  right: 18%;
   width: 34px;
   height: 30px;
   border-radius: 15px 15px 15px 4px;
@@ -286,7 +287,7 @@ body.avatar-body,
 /* ---- Thought bubble with emotes ---- */
 .thought {
   position: absolute;
-  top: 1%;
+  bottom: min(calc(100% - var(--head-top, 18%) - 18px), calc(100% - 140px));
   left: 3%;
   width: 136px;
   height: 140px;

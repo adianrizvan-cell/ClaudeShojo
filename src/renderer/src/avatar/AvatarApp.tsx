@@ -27,6 +27,7 @@ const clamp = (v: number, lo = -1, hi = 1): number => Math.min(hi, Math.max(lo, 
 
 export function AvatarApp(): ReactElement {
   const stageRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<AvatarRenderer | null>(null)
   const animatorRef = useRef(new AvatarAnimator())
   const speechRef = useRef(new SpeechController())
@@ -234,6 +235,8 @@ export function AvatarApp(): ReactElement {
     let raf = 0
     let last = performance.now()
     let lastSource: string | null = null
+    let headTop = -1
+    let frameNo = 0
     const frame = (now: number): void => {
       raf = requestAnimationFrame(frame)
       const dt = Math.min(0.1, (now - last) / 1000)
@@ -242,6 +245,14 @@ export function AvatarApp(): ReactElement {
       const snap = snapshotRef.current
       const s = settingsRef.current
       if (!r || !snap || !s) return
+      // Bubbles sit just above her head, wherever the model puts it.
+      if (frameNo++ % 15 === 0 && rootRef.current) {
+        const y = Math.round(r.headAnchor().y)
+        if (y !== headTop) {
+          headTop = y
+          rootRef.current.style.setProperty('--head-top', `${y}px`)
+        }
+      }
       const mouth = speechRef.current.sample(dt)
       const src = speechRef.current.source
       if (src !== lastSource) {
@@ -420,6 +431,7 @@ export function AvatarApp(): ReactElement {
 
   return (
     <div
+      ref={rootRef}
       className={`avatar-root ${hover ? 'is-hover' : ''}`}
       style={{ opacity: cssOpacity }}
       data-state={snapshot?.state ?? 'idle'}
