@@ -1,0 +1,17 @@
+{
+  "_doc": "Which drawing becomes which thought-bubble emote (resources/emotes/<key>/). 'sticker': cut out of its plain background with a white die-cut border; 'portrait': a round crop (cx, cy, r in source pixels). Rebuild: python3 tools/art-pipeline/scripts/make_emotes.py",
+  "01.jpg": { "key": "thinking", "kind": "sticker" },
+  "02.jpg": { "key": "working", "kind": "sticker" },
+  "03.jpg": { "key": "reading", "kind": "sticker" },
+  "04.jpg": { "key": "editing", "kind": "sticker" },
+  "05.jpg": { "key": "running", "kind": "sticker" },
+  "06.jpg": { "key": "searching", "kind": "sticker" },
+  "07.jpg": { "key": "web", "kind": "sticker" },
+  "08.jpg": { "key": "waiting", "kind": "sticker" },
+  "09.jpg": { "key": "success", "kind": "sticker" },
+  "10.jpg": { "key": "error", "kind": "sticker" },
+  "11.jpg": { "key": "sleepy", "kind": "sticker" },
+  "12.jpg": { "key": "music", "kind": "sticker" },
+  "13.jpg": { "key": "error", "kind": "portrait", "circle": [557, 430, 420] },
+  "14.jpg": { "key": "error", "kind": "portrait", "circle": [465, 400, 330] }
+}
