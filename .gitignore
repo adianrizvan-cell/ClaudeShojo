@@ -16,3 +16,6 @@ art/work/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Personal Claude Code settings
+.claude/settings.local.json
