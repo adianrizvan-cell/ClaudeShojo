@@ -1,32 +1,41 @@
 # Claude Shojo
 
-<img width="150" height="150" alt="image_2026-10-27_234322056-removebg-preview" src="https://github.com/user-attachments/assets/b28f6158-fd98-4d73-8d48-d3dda6bfdfb5" />
+<img width="150" height="150" alt="Claude Shojo app icon: Claude-chan with a propeller cap and a lollipop" src="docs/images/icon.png" />
 
-A desktop VTuber companion for Claude. A transparent, always-on-top anime demon girl sits on your desktop and shows what Claude is doing: **thinking, working, waiting for your approval, speaking, done, or stuck**. She is driven by Claude Code hooks and an optional Anthropic API chat, and rendered with **Live2D Cubism** (Electron + React + TypeScript).
+A desktop VTuber companion for Claude. **Claude-chan**, a Live2D demon girl, sits on your desktop (on top of everything, even full-screen apps) and shows what Claude Code is doing: thinking, reading, editing, running commands, waiting for your approval, done, or stuck. Click the bubble above her head to talk to Claude through your own Claude Code. Electron + React + TypeScript, rendered with **Live2D Cubism**.
 
-![States](docs/images/placeholder-states.png)
+<img width="420" alt="Claude-chan, assembled from her separately drawn parts" src="docs/images/claude-chan.png" />
 
-> **Honest status of the art:** the character design exists as artwork (`art/source/`). It has been audited for layer separation, and the production pipeline is specified and partly tooled ([`docs/ART_PIPELINE.md`](docs/ART_PIPELINE.md)). **No layered PSD or rigged Live2D model of her exists yet.** Until it does, the app runs an older SVG **development placeholder** (shown above) that does not match the final design and is not a Live2D model. The Live2D **loading and rendering pipeline is complete and tested** with an official Cubism sample model.
+## Install (macOS)
 
-## What works today vs. what needs external input
+1. Open the repo's **Releases** page and download the newest `Claude.Shojo-*-arm64.dmg` (Apple Silicon, M1 or later) or `Claude.Shojo-*.dmg` (Intel).
+2. Drag Claude Shojo into Applications and open it. The app is ad-hoc signed, not notarized (no paid Apple Developer ID), so macOS blocks it the first time: **System Settings → Privacy & Security → Open Anyway**.
+3. She appears at the bottom-right. Everything she needs is included: the Live2D Cubism Core and her rigged model are built in and selected automatically.
+4. Settings → **Claude Code** → *Install hooks*, so she reacts to every Claude Code session on your computer, not just her own chat.
 
-| Area | Status |
+Releases are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)): run *Release* from the Actions tab, or push a `v*` tag.
+
+## What she does
+
+| Feature | Status |
 |---|---|
-| Transparent, frameless, always-on-top avatar window; drag; smart click-through + lock; size, opacity, hide/show; tray; global shortcuts; launch at startup (Win/macOS) | ✅ Implemented and tested |
-| Settings panel (separate window): appearance, model, Claude Code, chat, shortcuts, state tester | ✅ |
-| Animation state machine (idle, listening, thinking, speaking, waiting for approval, working, success, error + sleepy) with multi-session priority | ✅ Unit-tested |
-| Procedural animation: blinking, eye tracking, breathing, non-repeating idle, per-state poses, wing flaps, smooth transitions | ✅ |
-| Lip sync: **audio-driven** (audio file, microphone) and **text-driven** (streamed replies, TTS word boundaries), labelled as such in the UI | ✅ |
-| Live2D pipeline: Cubism Core loading, `.model3.json` import/validation, rendering, expressions, accent motions, physics, pixel hit testing, parameter mapping | ✅ Tested end to end with Live2D’s *Hiyori* sample |
-| Claude Code integration via official hooks (installer, self-test, privacy toggle) | ✅ Verified against real Claude Code 2.1.312 hook payloads |
-| Anthropic API chat (streaming, key stored with OS encryption in main process only) | ✅ Unit-tested with a mocked client; **needs your API key** for real use |
-| **Live2D Cubism Core** (`live2dcubismcore.min.js`) | ⚠️ **You supply it** (proprietary). Download it from Live2D, then Settings → Model |
-| Character design artwork + source audit + separation plan + layer manifest | ✅ `art/source/`, `art/audit/`, [`docs/CHARACTER_DESIGN.md`](docs/CHARACTER_DESIGN.md) |
-| Art pipeline tooling: audit, scaffold PSD, organize See-through output, validate PSD before Cubism | ✅ `tools/art-pipeline/` (Python, tested) |
-| **Layered PSD and the rigged Claude-chan model** (`.moc3`, textures, physics, expressions) | ⚠️ **Not created yet.** Needs AI decomposition (GPU) plus manual separation, drawing and Live2D rigging: [`docs/ART_PIPELINE.md`](docs/ART_PIPELINE.md), [`docs/RIGGING_WORKFLOW.md`](docs/RIGGING_WORKFLOW.md) |
-| Windows installer | ⚙️ `npm run dist:win` configured. Packaging verified on Linux (`--dir`); build the Windows installer on Windows |
+| **Her model**: Live2D Cubism 5 rig (head, eyes, brows, mouth, body, hair physics; 7 expressions; idle, blink, talk, nod, shake motions), auto-rigged by PSD2Live from the parts you drew | ✅ Built in CI on every release; runs in the app with a Cubism 5 Core (included) |
+| **Talk to her**: click the bubble above her head (or double-click her, or `Ctrl+Alt+Shift+K`) and type; the message goes to your own Claude Code (`claude -p`), the reply streams into her speech bubble, and *Open in Terminal* continues the same session | ✅ Tested against real Claude Code 2.1.312 output |
+| **Reacts to Claude Code**: poses and expressions per state (thinking pose, Shy face when waiting for approval, Sad face on errors) via Claude Code hooks | ✅ |
+| **Thought bubble with emotes**: thinking, typing, reading, coding, running commands, searching, web, waiting, done, error, sleepy, music ([sheet](docs/images/emotes.png)); add your own in Settings → Appearance → *Open emotes folder* | ✅ |
+| **Snaps to screen corners** when you drop her near one | ✅ |
+| **Stays on top of full-screen apps** and on every desktop/Space | ✅ (macOS behaviour not yet confirmed on a real Mac) |
+| **Dances to music**: nods on the beat and sways to whatever your computer plays (opt-in; audio analysed locally, never recorded) | ✅ Beat tracking tested; real system-audio capture on macOS not yet confirmed |
+| Transparent always-on-top window, drag, smart click-through, size/opacity, tray, global shortcuts, launch at login | ✅ |
+| Blinking, eye tracking, breathing, idle motion, lip sync (text-driven, audio file, microphone) | ✅ |
+| Anthropic API chat with your own key, instead of Claude Code | ✅ Optional |
+| Windows build | ⚙️ `npm run dist:win` configured, not built in CI yet |
 
-## Quick start
+<img width="700" alt="Her thought-bubble emotes" src="docs/images/emotes.png" />
+
+Notes on how all of this was built, and what is still open, are in [`notes/`](notes/README.md); design and technical docs are in [`docs/`](docs/INDEX.md). The whole repo opens as an Obsidian vault and reads fine on GitHub.
+
+## Build from source
 
 Prerequisites: **Node.js 20+** (22 recommended), npm, and Windows 10/11 (primary target; macOS and Linux also run).
 
@@ -37,7 +46,7 @@ npm run dev          # development with hot reload
 npm run build && npm start
 ```
 
-The avatar appears at the bottom-right. Hover her for controls, right-click for a menu, double-click for chat. Open settings with the gear button, the tray icon, or `Ctrl+Alt+Shift+S`.
+The avatar appears at the bottom-right. Hover her for controls, right-click for a menu, click the bubble above her head (or double-click her) to talk. Open settings with the gear button, the tray icon, or `Ctrl+Alt+Shift+S`.
 
 ### Build a distributable
 
@@ -47,9 +56,11 @@ npm run dist:mac     # .dmg (run on macOS)
 npm run dist:linux   # AppImage
 ```
 
-Output goes to `release/`. To bundle the Cubism Core into a build (only if your license allows it), put `live2dcubismcore.min.js` in `resources/cubism/` first.
+Output goes to `release/`. A local build has no Cubism Core or rigged model unless you put `live2dcubismcore.min.js` in `resources/cubism/` and the model in `resources/models/claude-chan/` first; the release workflow does both.
 
-## Using a Live2D model
+## Using another Live2D model
+
+Claude-chan is built in. To use a different model:
 
 1. Download the **Cubism SDK for Web** from <https://www.live2d.com/en/sdk/download/web/> and accept Live2D’s license.
 2. Settings → **Model** → *Locate live2dcubismcore.min.js…* → choose `Core/live2dcubismcore.min.js` from the SDK.
@@ -113,7 +124,11 @@ Manual verification: [`docs/MANUAL_TEST_CHECKLIST.md`](docs/MANUAL_TEST_CHECKLIS
 | Problem | Fix |
 |---|---|
 | Black or opaque box around the avatar (Linux) | Requires a compositing window manager. Windows/macOS are transparent by default. |
-| “Live2D Cubism Core not installed” | Import `live2dcubismcore.min.js` in Settings → Model. |
+| “Live2D Cubism Core not installed” | Only in builds made without it: use a release build, or import `live2dcubismcore.min.js` in Settings → Model. |
+| She’s active but invisible | Fixed in build-3 and later (newer Cubism 5 Cores lack `renderOrders`). Update the app. |
+| macOS says the app is “damaged” | Builds before build-4 were unsigned. Install a newer release, or run `xattr -cr "/Applications/Claude Shojo.app"`. |
+| “Claude Code was not found” in her bubble | Install Claude Code, or set the path to `claude` in Settings → Chat. |
+| Chat says it needed permission | She can’t show Claude Code’s approval prompts. Choose a permission mode in Settings → Chat, or *Open in Terminal*. |
 | “WebGL unsupported” | GPU acceleration is disabled (VM / remote desktop / blocked driver). Update GPU drivers. The app falls back to the placeholder in Auto mode. |
 | Model loads but doesn’t move | It uses non-standard parameter IDs. Map them in Settings → Model → *Parameter ID overrides*. |
 | Can’t click the avatar | Click-through lock is on: press `Ctrl+Alt+Shift+L` or use the tray. |
@@ -124,8 +139,9 @@ Manual verification: [`docs/MANUAL_TEST_CHECKLIST.md`](docs/MANUAL_TEST_CHECKLIS
 ## Licenses
 
 - This project’s code: MIT.
-- **Live2D Cubism Core**: proprietary, *not included*; you obtain it from Live2D under the Live2D Proprietary Software License Agreement. Distributing an app that uses Cubism may also require a **Cubism SDK Release License**, depending on your organisation’s size and revenue. Check Live2D’s current terms before publishing.
+- **Live2D Cubism Core**: proprietary, not in this repository. Release builds download the official Core from Live2D and include it as Redistributable Code under the Live2D Proprietary Software License Agreement. Publishing an app that uses Cubism may also require a **Cubism SDK Release License**, depending on your organisation’s size and revenue. Check Live2D’s current terms before publishing widely.
 - **pixi-live2d-display** (MIT) embeds the **Live2D Cubism Framework** (Live2D Open Software License).
 - PixiJS, React, Electron, `@anthropic-ai/sdk`, zod: MIT.
-- Live2D models remain under their own licenses (Live2D sample models: Free Material License; not included).
+- Claude-chan's artwork, model and emotes: yours (`art/`); rigged with [PSD2Live](https://github.com/tsunehimatoi/psd2live) (GPL-3.0), run as a separate build tool, not part of the app.
+- Other Live2D models remain under their own licenses (Live2D sample models: Free Material License; not included).
 - “Claude” is a trademark of Anthropic. This is an unofficial project; the character is an original design inspired by Claude.

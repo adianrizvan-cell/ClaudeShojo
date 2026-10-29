@@ -26,3 +26,9 @@ art/rig/
 # Models bundled by the release workflow (built from art/parts by PSD2Live)
 resources/models/*
 !resources/models/README.md
+
+# Obsidian: per-machine state stays local; app.json travels
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.obsidian/plugins/*/data.json

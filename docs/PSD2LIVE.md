@@ -1,4 +1,6 @@
-# PSD2Live: what building it would involve (not built yet)
+# PSD2Live: what building it would involve
+
+> **Update, 29 Oct 2026:** PSD2Live is now built and run in GitHub Actions on every release, at the pinned commit with the safety measures below; see [Rigging with PSD2Live in GitHub Actions](../notes/2026-10-29-rigging-psd2live-ci.md). The rest of this page is the original analysis.
 
 PSD2Live is the only automatic rigger found so far that takes a layered PSD and writes a Cubism model (`.moc3` + `.model3.json`) without Cubism Editor. The pipeline's `rig` stage is **blocked** until you decide whether to build it. Nothing below has been run. The one attempt to start a build in this session was stopped by the session's safety check, and it has not been worked around.
 

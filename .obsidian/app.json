@@ -1,0 +1,15 @@
+{
+  "useMarkdownLinks": true,
+  "newLinkFormat": "relative",
+  "alwaysUpdateLinks": true,
+  "showUnsupportedFiles": false,
+  "userIgnoreFilters": [
+    "node_modules/",
+    "out/",
+    "release/",
+    "dist/",
+    "art/work/",
+    "test-results/",
+    "resources/models/"
+  ]
+}
