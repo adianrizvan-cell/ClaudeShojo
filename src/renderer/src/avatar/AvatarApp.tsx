@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { AvatarAnimator } from '@shared/animator'
 import type { AppInfo, CursorUpdate, InstalledModel } from '@shared/ipc'
 import { modelConfigFor, type Settings } from '@shared/settings'
@@ -51,6 +51,12 @@ export function AvatarApp(): ReactElement {
   const [fallbackNote, setFallbackNote] = useState<string | null>(null)
   const [hover, setHover] = useState(false)
   const [bubble, setBubble] = useState<Bubble | null>(null)
+  const bubbleRef = useRef<HTMLDivElement>(null)
+  const bubbleTextRef = useRef<HTMLDivElement>(null)
+  /** Follow the end of a streaming reply unless you scrolled up to read. */
+  const followRef = useRef(true)
+  const [bubbleHover, setBubbleHover] = useState(false)
+  const [bubbleLong, setBubbleLong] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const [mouthSource, setMouthSource] = useState<string | null>(null)
   const [composing, setComposing] = useState(false)
@@ -98,6 +104,7 @@ export function AvatarApp(): ReactElement {
       api.on('chat:message', (m) => {
         if (m.role !== 'assistant') return
         replyRef.current = { id: m.id, text: m.text }
+        followRef.current = true
         if (m.error) {
           setBubble({ text: m.text, kind: 'error', until: Date.now() + 8000 })
           return
@@ -391,9 +398,24 @@ export function AvatarApp(): ReactElement {
     })
   }, [snapshot, settings])
   useEffect(() => {
-    if (!bubble?.until) return
-    const t = window.setTimeout(() => setBubble((b) => (b === bubble ? null : b)), Math.max(0, bubble.until - Date.now()))
+    // Never hide a message you are reading (mouse over it); give a few seconds after you leave.
+    if (!bubble?.until || bubbleHover) return
+    const t = window.setTimeout(() => setBubble((b) => (b === bubble ? null : b)), Math.max(4000, bubble.until - Date.now()))
     return () => window.clearTimeout(t)
+  }, [bubble, bubbleHover])
+
+  // Long messages: if the bubble doesn't fit above her head it grows over her (top of the
+  // window) and scrolls; while a reply streams it follows the newest text.
+  useLayoutEffect(() => {
+    const el = bubbleRef.current
+    const text = bubbleTextRef.current
+    if (!el || !text || !bubble) {
+      setBubbleLong(false)
+      return
+    }
+    const headTop = parseFloat(getComputedStyle(el.parentElement!).getPropertyValue('--head-top')) || window.innerHeight * 0.18
+    setBubbleLong(text.scrollHeight + 40 > headTop - 18)
+    if (followRef.current) text.scrollTop = text.scrollHeight
   }, [bubble])
 
   // ---- typing a message into her bubble -------------------------------------------
@@ -481,11 +503,39 @@ export function AvatarApp(): ReactElement {
       )}
 
       {!composing && bubble && s?.showSpeechBubble !== false && (
-        <div className={`bubble bubble-${bubble.kind}`} data-interactive onClick={() => bubble.kind === 'reply' && setComposing(true)}>
-          <div className="bubble-text">{bubble.text.length > 280 ? `…${bubble.text.slice(-280)}` : bubble.text}</div>
-          {mouthSource && (
-            <div className="bubble-meta" title="How the mouth is being animated">
-              {mouthSource === 'audio-file' || mouthSource === 'microphone' ? 'audio lip sync' : 'text-driven mouth'}
+        <div
+          ref={bubbleRef}
+          className={`bubble bubble-${bubble.kind} ${bubbleLong ? 'bubble-long' : ''}`}
+          data-interactive
+          onMouseEnter={() => setBubbleHover(true)}
+          onMouseLeave={() => setBubbleHover(false)}
+        >
+          <div
+            ref={bubbleTextRef}
+            className="bubble-text"
+            onScroll={(e) => {
+              const t = e.currentTarget
+              followRef.current = t.scrollTop + t.clientHeight >= t.scrollHeight - 8
+            }}
+          >
+            {bubble.text}
+          </div>
+          {(bubble.kind === 'reply' || bubble.kind === 'error') && (
+            <div className="bubble-actions">
+              {mouthSource && (
+                <span className="bubble-meta" title="How the mouth is being animated">
+                  {mouthSource === 'audio-file' || mouthSource === 'microphone' ? 'audio lip sync' : 'text-driven mouth'}
+                </span>
+              )}
+              <button title="Reply" onClick={() => setComposing(true)}>
+                Reply
+              </button>
+              <button title="Show the whole conversation in Settings → Chat" onClick={() => void api.invoke('avatar:openPanel', 'chat')}>
+                Open chat
+              </button>
+              <button title="Close" aria-label="Close" onClick={() => setBubble(null)}>
+                ✕
+              </button>
             </div>
           )}
         </div>

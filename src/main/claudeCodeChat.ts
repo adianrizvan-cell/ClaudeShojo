@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
+import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { LineBuffer, parseClaudeStreamLine } from '@shared/claudeStream'
@@ -9,6 +9,7 @@ import type { ChatMessage, ChatStatus } from '@shared/ipc'
 import type { Settings } from '@shared/settings'
 import { COMPANION_SYSTEM_PROMPT, type ChatServiceEvents } from './chatService'
 import { findOnPath } from './hookInstaller'
+import { claudeConfigDir } from './paths'
 
 type ClaudeCodeSettings = Settings['integrations']['claudeCode']
 
@@ -64,13 +65,87 @@ export async function findClaudeCli(override: string): Promise<{ path: string | 
   return { path: findOnPath('claude', env) ?? claudeCliCandidates().find(isFile) ?? null, env }
 }
 
+export interface ClaudeSession {
+  sessionId: string
+  /** Folder the session runs in (from its transcript). */
+  cwd: string | null
+  /** Last activity, epoch ms (transcript modification time). */
+  updatedAt: number
+}
+
+/** The folder a transcript's session runs in: the first `cwd` in its first ~256 KB. */
+function transcriptCwd(file: string): string | null {
+  let fd: number | undefined
+  try {
+    fd = openSync(file, 'r')
+    const buf = Buffer.alloc(256 * 1024)
+    const n = readSync(fd, buf, 0, buf.length, 0)
+    for (const line of buf.subarray(0, n).toString('utf8').split('\n')) {
+      if (!line.includes('"cwd"')) continue
+      try {
+        const cwd = JSON.parse(line).cwd
+        if (typeof cwd === 'string' && cwd) return cwd
+      } catch {
+        // a line cut off at the buffer end
+      }
+    }
+    return null
+  } catch {
+    return null
+  } finally {
+    if (fd !== undefined) closeSync(fd)
+  }
+}
+
+/**
+ * Your most recently used Claude Code session, from the transcripts Claude Code keeps in
+ * <config>/projects/<project>/<session-id>.jsonl (terminal sessions and hers alike).
+ */
+export function latestClaudeSession(configDir = claudeConfigDir()): ClaudeSession | null {
+  const root = join(configDir, 'projects')
+  let best: { file: string; sessionId: string; mtime: number } | null = null
+  let projects: string[]
+  try {
+    projects = readdirSync(root)
+  } catch {
+    return null
+  }
+  for (const p of projects) {
+    let files: string[]
+    try {
+      files = readdirSync(join(root, p))
+    } catch {
+      continue
+    }
+    for (const f of files) {
+      if (!f.endsWith('.jsonl')) continue
+      const file = join(root, p, f)
+      try {
+        const st = statSync(file)
+        if (st.isFile() && (!best || st.mtimeMs > best.mtime)) best = { file, sessionId: f.slice(0, -6), mtime: st.mtimeMs }
+      } catch {
+        // vanished
+      }
+    }
+  }
+  return best ? { sessionId: best.sessionId, cwd: transcriptCwd(best.file), updatedAt: best.mtime } : null
+}
+
+/** Which session a message continues, and in which folder. null resume = a new session. */
+export function chatTarget(cfg: ClaudeCodeSettings, latest: ClaudeSession | null, fresh = false): { resume: string | null; cwd: string } {
+  const ownCwd = cfg.chatCwd && existsSync(cfg.chatCwd) ? cfg.chatCwd : homedir()
+  if (fresh) return { resume: null, cwd: ownCwd }
+  if (cfg.chatTarget === 'latest' && latest) return { resume: latest.sessionId, cwd: latest.cwd && existsSync(latest.cwd) ? latest.cwd : ownCwd }
+  return { resume: cfg.chatSessionId, cwd: ownCwd }
+}
+
 export type Spawner = (cmd: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv }) => ChildProcessWithoutNullStreams
 
-export function buildClaudeArgs(cfg: ClaudeCodeSettings): string[] {
+export function buildClaudeArgs(cfg: ClaudeCodeSettings, resume: string | null = cfg.chatSessionId): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--append-system-prompt', COMPANION_SYSTEM_PROMPT]
   if (cfg.chatPermissionMode !== 'default') args.push('--permission-mode', cfg.chatPermissionMode)
   if (cfg.chatModel) args.push('--model', cfg.chatModel)
-  if (cfg.chatSessionId) args.push('--resume', cfg.chatSessionId)
+  if (resume) args.push('--resume', resume)
   else args.push('--name', 'Claude Shojo')
   return args
 }
@@ -86,12 +161,15 @@ export class ClaudeCodeChat extends EventEmitter<ChatServiceEvents> {
   private child: ChildProcessWithoutNullStreams | null = null
   private canceled = false
   private speechSeq = 0
+  /** "New chat" was pressed: the next message starts a new session. */
+  private fresh = false
 
   constructor(
     private readonly getSettings: () => ClaudeCodeSettings,
     private readonly saveSessionId: (id: string | null) => void,
     private readonly locate: (override: string) => Promise<{ path: string | null; env: NodeJS.ProcessEnv }> = findClaudeCli,
-    private readonly spawner: Spawner = (cmd, args, opts) => spawn(cmd, args, { ...opts, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    private readonly spawner: Spawner = (cmd, args, opts) => spawn(cmd, args, { ...opts, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }),
+    private readonly findLatest: () => ClaudeSession | null = () => latestClaudeSession()
   ) {
     super()
   }
@@ -114,6 +192,7 @@ export class ClaudeCodeChat extends EventEmitter<ChatServiceEvents> {
   reset(): void {
     this.cancel()
     this.messages = []
+    this.fresh = true
     this.saveSessionId(null)
     this.setStatus({ phase: 'idle' })
   }
@@ -149,7 +228,8 @@ export class ClaudeCodeChat extends EventEmitter<ChatServiceEvents> {
         sessionId
       )
     }
-    const cwd = cfg.chatCwd && existsSync(cfg.chatCwd) ? cfg.chatCwd : homedir()
+    const { resume, cwd } = chatTarget(cfg, cfg.chatTarget === 'latest' ? this.findLatest() : null, this.fresh)
+    this.fresh = false
 
     const reply: ChatMessage = { id: randomUUID(), role: 'assistant', text: '' }
     let speaking = false
@@ -161,7 +241,7 @@ export class ClaudeCodeChat extends EventEmitter<ChatServiceEvents> {
 
     let child: ChildProcessWithoutNullStreams
     try {
-      child = this.spawner(path, buildClaudeArgs(cfg), { cwd, env })
+      child = this.spawner(path, buildClaudeArgs(cfg, resume), { cwd, env })
     } catch (e) {
       return this.fail(`Could not start Claude Code: ${(e as Error).message}`, sessionId)
     }
@@ -239,7 +319,10 @@ export class ClaudeCodeChat extends EventEmitter<ChatServiceEvents> {
     } else {
       const why = r?.text || stderr.trim().split('\n').slice(-3).join(' ') || 'Claude Code exited without a reply.'
       // A session that can't be resumed (deleted, other machine) is replaced by a new one next time.
-      if (/no conversation found|session.*not found/i.test(why)) this.saveSessionId(null)
+      if (/no conversation found|session.*not found/i.test(why)) {
+        this.saveSessionId(null)
+        this.fresh = true
+      }
       this.fail(`Claude Code: ${why}`, sessionId)
     }
 

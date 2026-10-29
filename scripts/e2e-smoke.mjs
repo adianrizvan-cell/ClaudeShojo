@@ -200,6 +200,36 @@ try {
     } catch (e) {
       check('chat bubble → Claude Code → reply in her bubble', false, String(e).split('\n')[0])
     }
+
+    // A long reply: shown whole (no cutting), the bubble grows over her and scrolls to the end.
+    const long = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long answer from Claude.`).join('\n') + '\nTHE END'
+    const ev = (o) => `printf '%s\\n' '${JSON.stringify(o).replace(/'/g, "'\\''")}'`
+    const longScript = [
+      '#!/bin/sh',
+      'cat > /dev/null',
+      ev({ type: 'system', subtype: 'init', session_id: 'SESSION' }),
+      ...long.split(/(?<=\n)/).map((t) => ev({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: t } } })),
+      ev({ type: 'result', subtype: 'success', is_error: false, result: long, session_id: 'SESSION' })
+    ].join('\n')
+    const fakeLong = join(tmp, 'fake-claude-long.sh')
+    writeFileSync(fakeLong, longScript + '\n', { mode: 0o755 })
+    await app.evaluate((_e, cliPath) => globalThis.__shojo.store.update({ integrations: { claudeCode: { cliPath } } }), fakeLong)
+    try {
+      await avatar.click('.bubble-actions button:has-text("Reply")')
+      await avatar.fill('.bubble-compose textarea', 'Tell me everything')
+      await avatar.press('.bubble-compose textarea', 'Enter')
+      await avatar.waitForSelector('.bubble-reply.bubble-long:has-text("THE END")', { timeout: 10_000 })
+      await sleep(600)
+      const st = await avatar.evaluate(() => {
+        const t = document.querySelector('.bubble-reply .bubble-text')
+        return { len: t.textContent.length, scrollable: t.scrollHeight > t.clientHeight, atEnd: t.scrollTop + t.clientHeight >= t.scrollHeight - 8 }
+      })
+      await avatar.screenshot({ path: join(shots, 'chat-long-reply.png'), omitBackground: true })
+      check('a long reply is shown whole, scrolls, and follows the end', st.len === long.length && st.scrollable && st.atEnd, JSON.stringify(st))
+      await avatar.click('.bubble-actions button[aria-label="Close"]')
+    } catch (e) {
+      check('a long reply is shown whole, scrolls, and follows the end', false, String(e).split('\n')[0])
+    }
   }
 
   // ---- drop her near a corner: she snaps into it ---------------------------------------------

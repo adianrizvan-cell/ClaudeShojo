@@ -2,7 +2,7 @@ import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, M
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AvatarStateMachine } from '@shared/stateMachine'
@@ -12,7 +12,7 @@ import { INVOKE_CHANNELS, type AppInfo, type ClaudeCodeStatus, type EventMap, ty
 import { AvatarWindow, NATIVE_OPACITY, preloadPath } from './avatarWindow'
 import { BridgeServer } from './bridgeServer'
 import { ChatService } from './chatService'
-import { ClaudeCodeChat, findClaudeCli } from './claudeCodeChat'
+import { chatTarget, ClaudeCodeChat, findClaudeCli, latestClaudeSession } from './claudeCodeChat'
 import { HookInstaller, findOnPath, type HookRuntime } from './hookInstaller'
 import { buildAvatarMenu, createTray, refreshTray, type MenuActions } from './menus'
 import { ModelLibrary } from './modelLibrary'
@@ -425,17 +425,20 @@ const handlers: { [C in InvokeChannel]: Handler<C> } = {
   'claudeCode:chatInfo': async () => {
     const cfg = store.get().integrations.claudeCode
     const { path } = await findClaudeCli(cfg.cliPath)
-    return { cliPath: path, cwd: cfg.chatCwd || homedir(), sessionId: cfg.chatSessionId }
+    const latest = cfg.chatTarget === 'latest' ? latestClaudeSession() : null
+    const target = chatTarget(cfg, latest)
+    return { cliPath: path, cwd: target.cwd, sessionId: target.resume, updatedAt: latest?.updatedAt ?? null }
   },
   'claudeCode:openInTerminal': async () => {
     const cfg = store.get().integrations.claudeCode
     const { path } = await findClaudeCli(cfg.cliPath)
     if (!path) return { error: 'Claude Code (the `claude` command) was not found.' }
-    const cwd = cfg.chatCwd || homedir()
+    const target = chatTarget(cfg, cfg.chatTarget === 'latest' ? latestClaudeSession() : null)
+    const cwd = target.cwd
     const q = (v: string): string => `'${v.replace(/'/g, `'\\''`)}'`
-    const resume = cfg.chatSessionId ? ` --resume ${q(cfg.chatSessionId)}` : ''
+    const resume = target.resume ? ` --resume ${q(target.resume)}` : ''
     if (process.platform === 'win32') {
-      spawn('cmd.exe', ['/c', 'start', 'cmd.exe', '/k', `cd /d "${cwd}" && "${path}"${cfg.chatSessionId ? ` --resume ${cfg.chatSessionId}` : ''}`], { detached: true, stdio: 'ignore' }).unref()
+      spawn('cmd.exe', ['/c', 'start', 'cmd.exe', '/k', `cd /d "${cwd}" && "${path}"${target.resume ? ` --resume ${target.resume}` : ''}`], { detached: true, stdio: 'ignore' }).unref()
       return {}
     }
     // A .command file opens in Terminal on macOS (and in the default terminal on most Linux desktops).

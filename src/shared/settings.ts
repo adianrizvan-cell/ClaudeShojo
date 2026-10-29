@@ -80,6 +80,8 @@ export const SettingsSchema = z.object({
           chatModel: z.string().max(100).catch('').default(''),
           /** Session the chat continues (`claude --resume`); null starts a new one. */
           chatSessionId: z.string().max(200).nullable().catch(null).default(null),
+          /** latest: continue your most recently used Claude Code session (any project); own: her own session. */
+          chatTarget: z.enum(['latest', 'own']).catch('latest').default('latest'),
           /** Path to the `claude` executable ('' = find it automatically). */
           cliPath: z.string().max(1000).catch('').default('')
         })

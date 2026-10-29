@@ -12,7 +12,9 @@ Up: [Claude Shojo notes](README.md)
 
 Typing into her bubble runs your own Claude Code: `claude -p --output-format stream-json --verbose --include-partial-messages`, with the prompt on stdin. No API key; your login, subscription and settings apply. Code: [`src/main/claudeCodeChat.ts`](../src/main/claudeCodeChat.ts), parser [`src/shared/claudeStream.ts`](../src/shared/claudeStream.ts).
 
-- **Sessions:** the first message creates a session named "Claude Shojo"; later ones use `--resume <id>`. Settings → Chat → *Open in Terminal* continues it in a terminal (it's also in `claude --resume`). *New chat* starts over.
+- **Which session:** by default your **most recently used** Claude Code session: the newest transcript in `~/.claude/projects/<project>/<session-id>.jsonl` (terminal sessions and hers alike), resumed with `--resume <id>` in the folder recorded in that transcript (`latestClaudeSession`, `chatTarget` in `claudeCodeChat.ts`). If that session is open in a terminal right now, Claude Code continues it in the background or starts a copy and says so. Settings → Chat → *Send messages to: Her own session* keeps a separate session named "Claude Shojo". *New chat* starts a fresh session; *Open in Terminal* opens whichever session is the target.
+- **Long replies:** shown whole, never cut. The bubble scrolls; if it doesn't fit above her head it moves to the top of the window and grows over her; while a reply streams it follows the newest text unless you scroll up; it stays open while the mouse is on it; Reply, Open chat (whole conversation in Settings → Chat) and close buttons.
+- **Login:** Claude Code must be logged in once on the Mac: `claude` in Terminal, then `/login`.
 - **Working folder:** your home folder unless you choose one (its `CLAUDE.md` applies).
 - **Permissions:** she can't show Claude Code's approval prompts, so by default anything that would ask is declined and she says which tool. Options: Accept edits, Auto, Plan (read-only).
 - **Finding `claude` on a Mac:** apps opened from Finder get a bare PATH, so the app reads your login shell's PATH and checks the usual install folders; you can also set the path.

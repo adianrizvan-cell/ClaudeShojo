@@ -22,7 +22,7 @@ export function ChatTab(): ReactElement {
   const [input, setInput] = useState('')
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [keyError, setKeyError] = useState<string | null>(null)
-  const [ccInfo, setCcInfo] = useState<{ cliPath: string | null; cwd: string; sessionId: string | null } | null>(null)
+  const [ccInfo, setCcInfo] = useState<{ cliPath: string | null; cwd: string; sessionId: string | null; updatedAt: number | null } | null>(null)
   const [termError, setTermError] = useState<string | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
 
@@ -151,7 +151,29 @@ export function ChatTab(): ReactElement {
               </button>
             </div>
           </Row>
-          <Row label="Working folder" hint="The folder Claude Code works in when you chat with her. Its CLAUDE.md and project settings apply.">
+          <Row
+            label="Send messages to"
+            hint={
+              cc.chatTarget === 'latest'
+                ? ccInfo?.sessionId
+                  ? `Now: session ${ccInfo.sessionId.slice(0, 8)}… in ${ccInfo.cwd}${ccInfo.updatedAt ? `, last used ${new Date(ccInfo.updatedAt).toLocaleString()}` : ''}. "New chat" starts a fresh session instead.`
+                  : 'No Claude Code sessions found yet: the first message starts one in the working folder below.'
+                : 'Her own session, in the working folder below.'
+            }
+          >
+            <Select
+              value={cc.chatTarget}
+              options={[
+                { value: 'latest', label: 'Your most recent Claude Code session' },
+                { value: 'own', label: 'Her own session' }
+              ]}
+              onChange={(chatTarget) => void update({ integrations: { claudeCode: { chatTarget } } }).then(refreshInfo)}
+            />
+            <button className="btn btn-small" onClick={refreshInfo}>
+              Refresh
+            </button>
+          </Row>
+          <Row label="Working folder" hint="Where new sessions start (and her own session runs). Its CLAUDE.md and project settings apply.">
             <div className="inline-row">
               <code className="path">{ccInfo?.cwd ?? '…'}</code>
               <button
@@ -193,7 +215,7 @@ export function ChatTab(): ReactElement {
               onChange={(chatModel) => void update({ integrations: { claudeCode: { chatModel } } })}
             />
           </Row>
-          <Row label="Continue in a terminal" hint={cc.chatSessionId ? `Session ${cc.chatSessionId.slice(0, 8)}… (also listed under claude --resume)` : 'Starts after your first message.'}>
+          <Row label="Continue in a terminal" hint={ccInfo?.sessionId ? `Opens session ${ccInfo.sessionId.slice(0, 8)}… (also listed under claude --resume)` : 'Starts after your first message.'}>
             <button
               className="btn"
               onClick={async () => {

@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { LineBuffer, parseClaudeStreamLine, toolDetail } from '@shared/claudeStream'
 import { defaultSettings } from '@shared/settings'
 import type { AvatarEvent } from '@shared/events'
-import { buildClaudeArgs, ClaudeCodeChat, type Spawner } from '../src/main/claudeCodeChat'
+import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { buildClaudeArgs, chatTarget, ClaudeCodeChat, latestClaudeSession, type ClaudeSession, type Spawner } from '../src/main/claudeCodeChat'
 
 const FIXTURE = readFileSync(join(import.meta.dirname, 'fixtures/claude-print-stream.jsonl'), 'utf8')
 
@@ -65,8 +67,11 @@ function fakeClaude(output: string, opts: { exitCode?: number; stderr?: string }
   return { spawner, calls }
 }
 
-function setup(output: string, opts: { exitCode?: number; stderr?: string; cliPath?: string | null; sessionId?: string | null } = {}) {
-  const cfg = { ...defaultSettings().integrations.claudeCode, chatSessionId: opts.sessionId ?? null }
+function setup(
+  output: string,
+  opts: { exitCode?: number; stderr?: string; cliPath?: string | null; sessionId?: string | null; latest?: ClaudeSession | null; target?: 'latest' | 'own' } = {}
+) {
+  const cfg = { ...defaultSettings().integrations.claudeCode, chatSessionId: opts.sessionId ?? null, chatTarget: opts.target ?? 'latest' }
   const saved: Array<string | null> = []
   const { spawner, calls } = fakeClaude(output, opts)
   const chat = new ClaudeCodeChat(
@@ -76,7 +81,8 @@ function setup(output: string, opts: { exitCode?: number; stderr?: string; cliPa
       cfg.chatSessionId = id
     },
     async () => ({ path: opts.cliPath === undefined ? '/usr/local/bin/claude' : opts.cliPath, env: {} }),
-    spawner
+    spawner,
+    () => opts.latest ?? null
   )
   const avatar: AvatarEvent[] = []
   chat.on('avatar', (e) => avatar.push(e))
@@ -136,5 +142,47 @@ describe('ClaudeCodeChat', () => {
     const cfg = { ...defaultSettings().integrations.claudeCode, chatPermissionMode: 'acceptEdits' as const, chatModel: 'sonnet' }
     const args = buildClaudeArgs(cfg)
     expect(args).toEqual(expect.arrayContaining(['--permission-mode', 'acceptEdits', '--model', 'sonnet', '--name', 'Claude Shojo']))
+  })
+})
+
+describe('sending to your most recent Claude Code session', () => {
+  function fakeConfig(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'shojo-claude-config-'))
+    const write = (project: string, id: string, cwd: string, age: number): void => {
+      mkdirSync(join(dir, 'projects', project), { recursive: true })
+      const f = join(dir, 'projects', project, `${id}.jsonl`)
+      writeFileSync(f, [JSON.stringify({ type: 'queue-operation', sessionId: id }), JSON.stringify({ type: 'user', cwd, sessionId: id })].join('\n') + '\n')
+      const t = Date.now() / 1000 - age
+      utimesSync(f, t, t)
+    }
+    write('-Users-me-blog', 'old-session', '/Users/me/blog', 3600)
+    write('-Users-me-app', 'new-session', tmpdir(), 60)
+    mkdirSync(join(dir, 'projects', '-Users-me-app', 'new-session', 'subagents'), { recursive: true })
+    return dir
+  }
+
+  it('finds the newest session and the folder it runs in', () => {
+    expect(latestClaudeSession(fakeConfig())).toMatchObject({ sessionId: 'new-session', cwd: tmpdir() })
+    expect(latestClaudeSession(join(tmpdir(), 'no-such-claude'))).toBeNull()
+  })
+
+  it('continues it in its own folder; her own session or a new one when asked', () => {
+    const cfg = { ...defaultSettings().integrations.claudeCode, chatSessionId: 'hers' }
+    const latest = { sessionId: 'new-session', cwd: tmpdir(), updatedAt: 0 }
+    expect(chatTarget(cfg, latest)).toEqual({ resume: 'new-session', cwd: tmpdir() })
+    expect(chatTarget({ ...cfg, chatTarget: 'own' }, latest).resume).toBe('hers')
+    expect(chatTarget(cfg, latest, true).resume).toBeNull()
+    expect(chatTarget(cfg, null).resume).toBe('hers')
+  })
+
+  it('sends the message there, and "New chat" starts a fresh session', async () => {
+    const t = setup(FIXTURE, { latest: { sessionId: 'terminal-session', cwd: tmpdir(), updatedAt: 0 } })
+    await t.chat.send('hi')
+    expect(t.calls[0].args.slice(-2)).toEqual(['--resume', 'terminal-session'])
+    expect(t.calls[0].cwd).toBe(tmpdir())
+    t.chat.reset()
+    await t.chat.send('start over')
+    expect(t.calls[1].args).not.toContain('--resume')
+    expect(t.calls[1].args).toContain('--name')
   })
 })

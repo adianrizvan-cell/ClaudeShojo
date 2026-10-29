@@ -115,7 +115,7 @@ export interface InvokeMap {
   'chat:cancel': { args: []; result: void }
   'chat:reset': { args: []; result: void }
   'chat:history': { args: []; result: { messages: ChatMessage[]; status: ChatStatus } }
-  'claudeCode:chatInfo': { args: []; result: { cliPath: string | null; cwd: string; sessionId: string | null } }
+  'claudeCode:chatInfo': { args: []; result: { cliPath: string | null; cwd: string; sessionId: string | null; updatedAt: number | null } }
   'claudeCode:openInTerminal': { args: []; result: { error?: string } }
   'app:pickFolder': { args: []; result: string | null }
   'emotes:list': { args: []; result: Record<EmoteKey, string[]> }

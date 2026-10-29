@@ -30,6 +30,11 @@ export function shojoHome(): string {
   return process.env.SHOJO_HOME || join(homedir(), '.claude-shojo')
 }
 
+/** Claude Code's config folder (~/.claude, or CLAUDE_CONFIG_DIR). */
+export function claudeConfigDir(): string {
+  return process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
+}
+
 export function claudeUserSettingsPath(): string {
   const configDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
   return join(configDir, 'settings.json')
