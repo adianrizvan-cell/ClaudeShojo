@@ -369,6 +369,11 @@ export class Live2DRenderer implements AvatarRenderer {
     }
   }
 
+  /** Debug (tests, demo recording): the current bite pose, or null when she isn't biting. */
+  debugBite(): ReturnType<typeof bitePose> {
+    return this.biteStart === null ? null : bitePose(this.skinTime - this.biteStart)
+  }
+
   /** Debug (tests): every drawable's centre in window coordinates, computed like the skin frames. */
   debugMeshPoints(): Array<{ id: string; x: number; y: number }> {
     const internal = this.model?.internalModel

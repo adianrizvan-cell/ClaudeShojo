@@ -150,9 +150,10 @@ await still('skin-working')
 await sleep(2000)
 // A task done: she bites her lollipop, and the bite fades away a second later.
 await machine({ type: 'turn.complete', source: 'claude-code', sessionId: 'skin' })
-await sleep(450)
+// Screenshots take a moment, so wait for the pose itself rather than a fixed time.
+await avatar.waitForFunction(() => { const b = window.__shojoDebug.bite(); return b && b.whole === 0 && b.reach > 0.9 }, null, { polling: 'raf', timeout: 5000 })
 await still('skin-bite')
-await sleep(700)
+await avatar.waitForFunction(() => { const b = window.__shojoDebug.bite(); return b && b.whole === 0 && b.reach === 0 }, null, { polling: 'raf', timeout: 5000 })
 await still('skin-bitten')
 await sleep(2500)
 await machine({ type: 'reset', source: 'manual' })
