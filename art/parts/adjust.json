@@ -1,0 +1,5 @@
+{
+  "_doc": "Manual nudges applied after automatic placement, in reference-image pixels (the canvas is 2x). Keys are layer names; dx/dy move, scale resizes. Rerun the pipeline after editing.",
+  "mouth close": {"dy": 5},
+  "mouth open": {"dy": 5}
+}

@@ -5,7 +5,7 @@
     2048
   ],
   "order": "front-most first; PNGs (next to this file) are full-canvas RGBA in the same coordinates as the PSD",
-  "psd": "regenerate with: python -m shojo_art pipeline art/source/claude-chan_bust.webp (writes art/work/pipeline/claude-chan_bust_layers.psd, 48 MB, not committed)",
+  "psd": "regenerate with: python -m shojo_art pipeline art/source/claude-chan_bust.webp (writes art/work/pipeline/claude-chan_bust_layers.psd, not committed)",
   "provider": "parts",
   "rig_ready": null,
   "rig_ready_note": "QC passed; rig readiness is only known after a rig is exported and tested in the app",
@@ -25,7 +25,7 @@
       "inpainted_fraction": null,
       "qc": "warn",
       "qc_reasons": [
-        "warn: moving it 33px opens 4659 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
+        "warn: moving it 33px opens 6791 px of small gaps at its outline (0.8% of its size): add overlap or limit its motion when rigging"
       ]
     },
     {
@@ -198,9 +198,9 @@
       "file": "11_mouth_open.png",
       "bbox": [
         1024,
-        1017,
+        1027,
         1171,
-        1154
+        1164
       ],
       "state_layer": true,
       "generated": false,
@@ -216,9 +216,9 @@
       "file": "12_mouth_close.png",
       "bbox": [
         1022,
-        1048,
+        1058,
         1172,
-        1103
+        1113
       ],
       "state_layer": false,
       "generated": false,
@@ -311,9 +311,9 @@
       "order": 18,
       "file": "18_back_hair.png",
       "bbox": [
-        232,
-        216,
-        1963,
+        235,
+        215,
+        1962,
         2048
       ],
       "state_layer": false,
@@ -321,7 +321,7 @@
       "inpainted_fraction": null,
       "qc": "warn",
       "qc_reasons": [
-        "warn: moving it 33px opens 9793 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
+        "warn: moving it 33px opens 10200 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
       ]
     },
     {

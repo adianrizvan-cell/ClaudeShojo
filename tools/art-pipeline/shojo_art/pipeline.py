@@ -93,7 +93,13 @@ class Pipeline:
             "motion": ["motion_seconds"],
             "rig": ["psd2live"],
         }[name]
-        return _fingerprint(src, code_version(), {k: self.opts.get(k) for k in used}, upstream)
+        extra = {}
+        if name == "decompose":
+            parts = Path(self.opts.get("parts_dir") or self.source.resolve().parent.parent / "parts" / "raw")
+            if parts.exists():
+                files = sorted(parts.glob("*")) + [f for f in [parts.parent / "adjust.json"] if f.exists()]
+                extra = {str(f.name): _sha(f) for f in files if f.is_file()}
+        return _fingerprint(src, code_version(), {k: self.opts.get(k) for k in used}, upstream, extra)
 
     # ------------------------------------------------------------------ run
 

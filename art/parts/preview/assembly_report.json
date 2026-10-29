@@ -14,7 +14,7 @@
       "placement": "matched",
       "scale_drawing_to_canvas": 2.0,
       "visible_in_reference": 1.0,
-      "match_mse": 2224.6,
+      "match_mse": 1903.0,
       "needs_review": false,
       "notes": []
     },
@@ -58,8 +58,8 @@
       "name": "eyelash-l",
       "placement": "matched (whole eye)",
       "scale_drawing_to_canvas": 0.801,
-      "visible_in_reference": 0.886,
-      "match_mse": 1674.8,
+      "visible_in_reference": 0.887,
+      "match_mse": 1676.1,
       "needs_review": false,
       "notes": []
     },
@@ -67,8 +67,8 @@
       "name": "irides-l",
       "placement": "matched (whole eye)",
       "scale_drawing_to_canvas": 0.801,
-      "visible_in_reference": 0.886,
-      "match_mse": 1674.8,
+      "visible_in_reference": 0.887,
+      "match_mse": 1676.1,
       "needs_review": false,
       "notes": []
     },
@@ -76,8 +76,8 @@
       "name": "eyewhite-l",
       "placement": "matched (whole eye)",
       "scale_drawing_to_canvas": 0.801,
-      "visible_in_reference": 0.886,
-      "match_mse": 1674.8,
+      "visible_in_reference": 0.887,
+      "match_mse": 1676.1,
       "needs_review": false,
       "notes": []
     },
@@ -85,8 +85,8 @@
       "name": "eyelash-r",
       "placement": "matched (whole eye)",
       "scale_drawing_to_canvas": 0.793,
-      "visible_in_reference": 0.995,
-      "match_mse": 1588.4,
+      "visible_in_reference": 0.996,
+      "match_mse": 1589.1,
       "needs_review": false,
       "notes": []
     },
@@ -94,8 +94,8 @@
       "name": "irides-r",
       "placement": "matched (whole eye)",
       "scale_drawing_to_canvas": 0.793,
-      "visible_in_reference": 0.995,
-      "match_mse": 1588.4,
+      "visible_in_reference": 0.996,
+      "match_mse": 1589.1,
       "needs_review": false,
       "notes": []
     },
@@ -103,8 +103,8 @@
       "name": "eyewhite-r",
       "placement": "matched (whole eye)",
       "scale_drawing_to_canvas": 0.793,
-      "visible_in_reference": 0.995,
-      "match_mse": 1588.4,
+      "visible_in_reference": 0.996,
+      "match_mse": 1589.1,
       "needs_review": false,
       "notes": []
     },
@@ -115,7 +115,9 @@
       "visible_in_reference": null,
       "match_mse": null,
       "needs_review": true,
-      "notes": []
+      "notes": [
+        "adjusted by hand: {'dy': 5}"
+      ]
     },
     {
       "name": "mouth close",
@@ -124,7 +126,9 @@
       "visible_in_reference": 1.0,
       "match_mse": 2462.9,
       "needs_review": false,
-      "notes": []
+      "notes": [
+        "adjusted by hand: {'dy': 5}"
+      ]
     },
     {
       "name": "headwear-l",
@@ -140,7 +144,7 @@
       "placement": "matched",
       "scale_drawing_to_canvas": 1.309,
       "visible_in_reference": 0.591,
-      "match_mse": 391.6,
+      "match_mse": 391.4,
       "needs_review": false,
       "notes": []
     },
@@ -148,8 +152,8 @@
       "name": "face",
       "placement": "matched",
       "scale_drawing_to_canvas": 1.277,
-      "visible_in_reference": 0.244,
-      "match_mse": 1919.3,
+      "visible_in_reference": 0.246,
+      "match_mse": 2138.6,
       "needs_review": false,
       "notes": []
     },
@@ -166,8 +170,8 @@
       "name": "topwear",
       "placement": "matched",
       "scale_drawing_to_canvas": 2.0,
-      "visible_in_reference": 0.872,
-      "match_mse": 401.3,
+      "visible_in_reference": 0.873,
+      "match_mse": 406.0,
       "needs_review": false,
       "notes": []
     },
@@ -179,7 +183,7 @@
       "match_mse": null,
       "needs_review": false,
       "notes": [
-        "covers 66% of the hair no other layer explains; 53 px on the backdrop; crown hidden under the front hair"
+        "covers 65% of the hair no other layer explains; 54 px on the backdrop; crown hidden under the front hair"
       ]
     },
     {
@@ -202,8 +206,8 @@
     }
   ],
   "notes": [
-    "front_hair: 2 enclosed background pocket(s) removed (5314 px)",
-    "front_hair: 3 stray speck(s) removed",
+    "front_hair: 72 enclosed background pocket(s) removed (7950 px)",
+    "front_hair: 4 stray speck(s) removed",
     "eyes_closed: 8 stray speck(s) removed",
     "eyes_open: 28 stray speck(s) removed",
     "eye l: lash samples 130/208, lid samples 62/126",
@@ -211,8 +215,10 @@
     "mouth_open: 1 stray speck(s) removed",
     "mouth_closed: 1 stray speck(s) removed",
     "body: 1 stray speck(s) removed",
-    "back_hair: 4 enclosed background pocket(s) removed (2285 px)",
-    "wings: 235 stray speck(s) removed"
+    "back_hair: 8 enclosed background pocket(s) removed (3493 px)",
+    "wings: 235 stray speck(s) removed",
+    "mouth close: adjusted {'dy': 5}",
+    "mouth open: adjusted {'dy': 5}"
   ],
   "clipping": {
     "irides-l": "eyewhite-l",

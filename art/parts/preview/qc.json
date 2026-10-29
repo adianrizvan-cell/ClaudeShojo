@@ -8,15 +8,15 @@
     "front hair": {
       "status": "warn",
       "reasons": [
-        "warn: moving it 33px opens 4659 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
+        "warn: moving it 33px opens 6791 px of small gaps at its outline (0.8% of its size): add overlap or limit its motion when rigging"
       ],
       "metrics": {
-        "area": 909860,
+        "area": 901291,
         "islands": 1,
-        "soft_edge_ratio": 6.255,
+        "soft_edge_ratio": 6.142,
         "hidden_px": 0,
-        "motion_holes_px": 4659,
-        "motion_holes_share": 0.0051
+        "motion_holes_px": 6791,
+        "motion_holes_share": 0.0075
       }
     },
     "eyebrow-l": {
@@ -28,7 +28,7 @@
         "area": 2422,
         "islands": 1,
         "soft_edge_ratio": 3.354,
-        "hidden_px": 2354,
+        "hidden_px": 2328,
         "motion_holes_px": 0,
         "motion_holes_share": 0.0
       }
@@ -42,9 +42,9 @@
         "area": 2406,
         "islands": 1,
         "soft_edge_ratio": 3.244,
-        "hidden_px": 1317,
-        "detail_visible": 12.21,
-        "detail_hidden": 20.59,
+        "hidden_px": 1313,
+        "detail_visible": 12.47,
+        "detail_hidden": 20.65,
         "motion_holes_px": 0,
         "motion_holes_share": 0.0
       }
@@ -74,9 +74,9 @@
         "area": 8885,
         "islands": 2,
         "soft_edge_ratio": 6.866,
-        "hidden_px": 2148,
-        "detail_visible": 22.78,
-        "detail_hidden": 21.81,
+        "hidden_px": 2127,
+        "detail_visible": 22.75,
+        "detail_hidden": 21.91,
         "motion_holes_px": 0,
         "motion_holes_share": 0.0
       }
@@ -116,7 +116,7 @@
         "area": 8575,
         "islands": 1,
         "soft_edge_ratio": 9.089,
-        "hidden_px": 83,
+        "hidden_px": 78,
         "motion_holes_px": 0,
         "motion_holes_share": 0.0
       }
@@ -179,7 +179,7 @@
         "area": 45115,
         "islands": 1,
         "soft_edge_ratio": 3.43,
-        "hidden_px": 18021,
+        "hidden_px": 18017,
         "detail_visible": 5.33,
         "detail_hidden": 2.98,
         "motion_holes_px": 0,
@@ -193,7 +193,7 @@
         "area": 45166,
         "islands": 1,
         "soft_edge_ratio": 3.353,
-        "hidden_px": 18703,
+        "hidden_px": 18685,
         "detail_visible": 5.49,
         "detail_hidden": 3.1,
         "motion_holes_px": 0,
@@ -207,9 +207,9 @@
         "area": 486543,
         "islands": 1,
         "soft_edge_ratio": 5.016,
-        "hidden_px": 342928,
+        "hidden_px": 341643,
         "detail_visible": 1.42,
-        "detail_hidden": 2.66,
+        "detail_hidden": 2.67,
         "motion_holes_px": 0,
         "motion_holes_share": 0.0
       }
@@ -235,27 +235,27 @@
         "area": 953797,
         "islands": 1,
         "soft_edge_ratio": 5.05,
-        "hidden_px": 122545,
+        "hidden_px": 121593,
         "detail_visible": 4.23,
-        "detail_hidden": 4.1,
-        "motion_holes_px": 1406,
-        "motion_holes_share": 0.0015
+        "detail_hidden": 4.09,
+        "motion_holes_px": 2163,
+        "motion_holes_share": 0.0023
       }
     },
     "back hair": {
       "status": "warn",
       "reasons": [
-        "warn: moving it 33px opens 9793 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
+        "warn: moving it 33px opens 10200 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
       ],
       "metrics": {
-        "area": 1982529,
+        "area": 1972829,
         "islands": 1,
-        "soft_edge_ratio": 7.963,
-        "hidden_px": 1779603,
-        "detail_visible": 3.12,
-        "detail_hidden": 1.94,
-        "motion_holes_px": 9793,
-        "motion_holes_share": 0.0049
+        "soft_edge_ratio": 7.734,
+        "hidden_px": 1768909,
+        "detail_visible": 2.93,
+        "detail_hidden": 1.9,
+        "motion_holes_px": 10200,
+        "motion_holes_share": 0.0052
       }
     },
     "wings-l": {
@@ -265,10 +265,10 @@
         "area": 135562,
         "islands": 1,
         "soft_edge_ratio": 3.381,
-        "hidden_px": 20478,
-        "detail_visible": 8.89,
-        "detail_hidden": 8.21,
-        "motion_holes_px": 684,
+        "hidden_px": 20281,
+        "detail_visible": 8.84,
+        "detail_hidden": 8.27,
+        "motion_holes_px": 678,
         "motion_holes_share": 0.005
       }
     },
@@ -279,11 +279,11 @@
         "area": 132395,
         "islands": 1,
         "soft_edge_ratio": 3.468,
-        "hidden_px": 19979,
-        "detail_visible": 9.25,
-        "detail_hidden": 9.08,
-        "motion_holes_px": 566,
-        "motion_holes_share": 0.0043
+        "hidden_px": 19973,
+        "detail_visible": 9.23,
+        "detail_hidden": 9.05,
+        "motion_holes_px": 576,
+        "motion_holes_share": 0.0044
       }
     }
   }

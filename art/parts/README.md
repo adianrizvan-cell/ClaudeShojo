@@ -35,6 +35,7 @@ PYTHONPATH=tools/art-pipeline python -m shojo_art pipeline art/source/claude-cha
 - **Same drawing layout:** the closed eyes reuse the open eyes' placement, since they were drawn on the same layout.
 - **Silhouette fit:** the back hair. It's mostly hidden, and lit differently from the shadowed hair in the reference. It is scaled uniformly (1.8×, no stretching) so its crown stays under the front hair and it covers most of the long hair visible beside the arms.
 - **By proportion; please review:** the eyebrows (hidden under the bangs in the reference) and the open mouth (drawn at twice the smile's width; placed at the smile's width).
+- **Your adjustments** (`adjust.json`, reference px, applied after placement): mouth lowered 5 px. Edit the file and rerun to nudge any layer.
 
 ## Known limits
 - The reference shows long outer strands down to the bottom edge. The back-hair drawing is a back view without them, so about a third of that hair isn't covered.

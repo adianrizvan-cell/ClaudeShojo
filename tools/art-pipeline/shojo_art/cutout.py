@@ -73,7 +73,7 @@ def checker_candidates(rgb: np.ndarray, max_sat: int = 10, lo: int = 95, hi: int
 
 
 def cutout(rgb: np.ndarray, mode: str = "solid", background: str = "white", tol: float = 12.0, seal: int = 2, solid_at: float = 0.55, rim: int = 2,
-           pocket_area: int = 150, min_island: int = 80, opaque: Optional[np.ndarray] = None) -> Cutout:
+           pocket_area: int = 150, min_island: int = 80, opaque: Optional[np.ndarray] = None, pocket_tol: Optional[float] = None) -> Cutout:
     """`opaque` (overlay mode): pixels known to be solid drawing, e.g. an eye's opening."""
     if mode not in ("solid", "overlay"):
         raise ValueError(mode)
@@ -93,7 +93,7 @@ def cutout(rgb: np.ndarray, mode: str = "solid", background: str = "white", tol:
     if mode == "solid" and background == "white" and pocket_area:
         # Background trapped inside the drawing (between hair strands, inside a curl): flat,
         # exactly background-coloured pockets. Small bright spots (highlights) are kept.
-        flat_bg = (np.abs(rgbf - bgcol).max(-1) <= tol / 2) & ~bg
+        flat_bg = (np.abs(rgbf - bgcol).max(-1) <= (tol / 2 if pocket_tol is None else pocket_tol)) & ~bg
         lab, n = ndi.label(flat_bg)
         if n:
             sizes = ndi.sum(np.ones_like(lab), lab, np.arange(1, n + 1))

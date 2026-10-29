@@ -293,12 +293,31 @@ def render(pieces: Dict[str, Piece], placements: Dict[str, Placement], ref_size:
     return layers, (cw, ch), offset
 
 
-def assemble(raw_dir: Path, ref_path: Path, k: float = 2.0, log=print) -> Assembly:
+def apply_adjustments(placements: Dict[str, Placement], adjust: dict) -> List[str]:
+    """Manual nudges in reference px, e.g. {"mouth close": {"dx": 0, "dy": 5}} (art/parts/adjust.json)."""
+    notes = []
+    for name, d in adjust.items():
+        if name.startswith("_") or name not in placements:
+            continue
+        p = placements[name]
+        p.fit = Fit(p.fit.s * float(d.get("scale", 1.0)), p.fit.tx + float(d.get("dx", 0)), p.fit.ty + float(d.get("dy", 0)), p.fit.score, p.fit.visible, p.fit.on_background, p.fit.method, p.fit.total)
+        p.notes.append(f"adjusted by hand: {d}")
+        notes.append(f"{name}: adjusted {d}")
+    return notes
+
+
+def assemble(raw_dir: Path, ref_path: Path, k: float = 2.0, log=print, adjust: Optional[dict] = None) -> Assembly:
+    import json
+
     from PIL import Image
 
     ref = np.asarray(Image.open(ref_path).convert("RGB"))
     pieces, notes = build_pieces(raw_dir)
     placements, pnotes = place(pieces, ref, log=log)
+    if adjust is None:
+        f = Path(raw_dir).parent / "adjust.json"
+        adjust = json.loads(f.read_text()) if f.exists() else {}
+    pnotes += apply_adjustments(placements, adjust)
     layers, size, offset = render(pieces, placements, (ref.shape[1], ref.shape[0]), k)
     order = [n for n in ORDER if n in layers]
     return Assembly(size, k, offset, layers, order, placements, notes + pnotes)

@@ -23,7 +23,8 @@ from .eyes import split_eye
 
 # file stem → how to cut it out and what it becomes
 SPECS: Dict[str, dict] = {
-    "front_hair": {"mode": "solid", "layers": ["front hair"]},
+    # hair has no white of its own: any near-white sliver trapped between strands is paper
+    "front_hair": {"mode": "solid", "layers": ["front hair"], "pockets": {"pocket_area": 10, "pocket_tol": 22}},
     "eyebrows": {"mode": "solid", "split": "lr", "layers": ["eyebrow-l", "eyebrow-r"]},
     "eyes_closed": {"mode": "overlay", "split": "lr", "layers": ["eye close-l", "eye close-r"]},
     "eyes_open": {"mode": "overlay", "split": "eyes", "layers": ["eyelash-l", "eyelash-r", "irides-l", "irides-r", "eyewhite-l", "eyewhite-r"]},
@@ -32,7 +33,7 @@ SPECS: Dict[str, dict] = {
     "face": {"mode": "solid", "layers": ["face"]},
     "horns": {"mode": "solid", "split": "lr", "layers": ["headwear-l", "headwear-r"]},
     "body": {"mode": "solid", "split": "neck", "layers": ["neck", "topwear"]},
-    "back_hair": {"mode": "solid", "layers": ["back hair"]},
+    "back_hair": {"mode": "solid", "layers": ["back hair"], "pockets": {"pocket_area": 10, "pocket_tol": 22}},
     "wings": {"mode": "solid", "background": "checker", "split": "lr", "layers": ["wings-l", "wings-r"]},
 }
 
@@ -97,7 +98,7 @@ def build_pieces(raw_dir: Path, only: Optional[List[str]] = None) -> Tuple[Dict[
                 continue
             path = alt[0]
         rgb = load_rgb(path)
-        cut = cutout(rgb, spec["mode"], spec.get("background", "white"))
+        cut = cutout(rgb, spec["mode"], spec.get("background", "white"), **spec.get("pockets", {}))
         notes += [f"{stem}: {n}" for n in cut.notes]
         split = spec.get("split")
         names = spec["layers"]
