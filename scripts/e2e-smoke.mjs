@@ -169,6 +169,13 @@ try {
   } catch {
     check('thought bubble shows the editing emote while Claude edits', false)
   }
+  await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'error', source: 'manual', sessionId: 'tb', message: 'Tests failed' }))
+  try {
+    await avatar.waitForSelector('.thought[data-emote="error"]', { timeout: 5000 })
+    check('thought bubble shows the error emote on a Claude Code error', true)
+  } catch {
+    check('thought bubble shows the error emote on a Claude Code error', false)
+  }
   await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'reset', source: 'manual' }))
 
   // ---- chat bubble → Claude Code (a stand-in `claude` that replays real stream-json output) ----

@@ -38,6 +38,8 @@ export function AvatarApp(): ReactElement {
   const replyRef = useRef<{ id: string; text: string } | null>(null)
   const musicRef = useRef(new MusicListener())
   const dancingRef = useRef(false)
+  /** Test/demo only: a pretend beat (BPM) so dancing can be shown without real audio. */
+  const fakeBeatRef = useRef<{ bpm: number; t0: number } | null>(null)
   const composeRef = useRef<HTMLTextAreaElement>(null)
 
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -248,7 +250,12 @@ export function AvatarApp(): ReactElement {
       }
       const g = gazeRef.current
       const gaze = s.avatar.eyeTracking && g && now - g.at < 6000 ? { x: g.x, y: g.y } : null
-      const beat = musicRef.current.running ? musicRef.current.sample(dt) : null
+      const fake = fakeBeatRef.current
+      const beat = fake
+        ? { active: true, bpm: fake.bpm, phase: (((now - fake.t0) / 1000) * fake.bpm / 60) % 1, strength: 1 }
+        : musicRef.current.running
+          ? musicRef.current.sample(dt)
+          : null
       if (!!beat?.active !== dancingRef.current) {
         dancingRef.current = !!beat?.active
         setDancing(dancingRef.current)
@@ -354,8 +361,8 @@ export function AvatarApp(): ReactElement {
     setBubble((b) => {
       if (b && (b.kind === 'reply' || b.kind === 'error') && (b.until === null || b.until > Date.now())) return b
       if (!show) return null
-      // The thought bubble already shows these.
-      if (thoughts && emoteFor(snapshot) && snapshot.state !== 'error') return null
+      // The thought bubble already shows these (errors from the chat itself still get the red bubble).
+      if (thoughts && emoteFor(snapshot)) return null
       switch (snapshot.state) {
         case 'thinking':
         case 'working':
@@ -402,7 +409,8 @@ export function AvatarApp(): ReactElement {
       readParam: (id: string) => rendererRef.current?.readParam?.(id),
       snapshot: () => snapshotRef.current,
       hitTest: (x: number, y: number) => rendererRef.current?.hitTest(x, y) ?? false,
-      mouthSource: () => speechRef.current.source
+      mouthSource: () => speechRef.current.source,
+      fakeMusic: (bpm: number | null) => (fakeBeatRef.current = bpm ? { bpm, t0: performance.now() } : null)
     }
   }, [appInfo])
 

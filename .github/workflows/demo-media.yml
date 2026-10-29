@@ -1,0 +1,52 @@
+# Records the README media with her real model: transparent stills of each state and a
+# demo video (scripts/capture-demo.mjs), using the newest release's model and the official
+# Cubism Core. The results go to the `demo-media` branch for review before they reach the README.
+name: Demo media
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb ffmpeg
+      - run: npm ci
+      - run: npm run build
+      - name: Get the Cubism Core and her model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/demo/model"
+          curl -fsSL https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js -o "$RUNNER_TEMP/demo/live2dcubismcore.min.js"
+          head -c 300 "$RUNNER_TEMP/demo/live2dcubismcore.min.js" | grep -q "Live2D Cubism Core"
+          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 20 --json tagName --jq '.[].tagName'); do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p claude-chan-model.zip -D "$RUNNER_TEMP/demo" && echo "model from $tag" && break
+          done
+          unzip -q "$RUNNER_TEMP/demo/claude-chan-model.zip" -d "$RUNNER_TEMP/demo/model"
+      - name: Record
+        env:
+          SHOJO_E2E_SOFTWARE_GL: '1'
+        run: |
+          model=$(ls "$RUNNER_TEMP"/demo/model/*.model3.json | head -1)
+          for attempt in 1 2 3; do
+            SHOJO_TEST_CORE="$RUNNER_TEMP/demo/live2dcubismcore.min.js" SHOJO_TEST_MODEL="$model" \
+              xvfb-run -a node scripts/capture-demo.mjs "$RUNNER_TEMP/demo/out" && break
+          done
+          ls -la "$RUNNER_TEMP/demo/out" "$RUNNER_TEMP/demo/out/states"
+      - name: Publish to the demo-media branch
+        run: |
+          cd "$RUNNER_TEMP/demo/out"
+          git init -q -b demo-media
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Demo media from $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" demo-media
