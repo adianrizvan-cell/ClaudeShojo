@@ -32,6 +32,8 @@ export interface ClaudeCodeStatus {
   settingsPath: string
   hookCommand: string
   runtime: 'node' | 'electron'
+  /** macOS is running the app from a temporary copy (not moved to Applications / still quarantined). */
+  translocated: boolean
   lastEventAt: number | null
   eventsReceived: number
 }

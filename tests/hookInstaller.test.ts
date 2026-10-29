@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CLAUDE_CODE_HOOK_EVENTS } from '@shared/claudeCode'
-import { HookInstaller, addShojoHooks, buildHookCommand, findOnPath, listShojoHookEvents, removeShojoHooks } from '../src/main/hookInstaller'
+import { HookInstaller, addShojoHooks, buildHookCommand, findNode, findOnPath, isTranslocated, listShojoHookEvents, removeShojoHooks, shojoHookCommands, stableExecPath } from '../src/main/hookInstaller'
 
 const CMD = 'node "/home/u/.claude-shojo/claude-shojo-hook.cjs"'
 
@@ -103,5 +103,57 @@ describe('findOnPath', () => {
     chmodSync(join(dir, 'tool'), 0o755)
     expect(findOnPath('tool', { PATH: dir }, 'linux')).toBe(join(dir, 'tool'))
     expect(findOnPath('missing', { PATH: dir }, 'linux')).toBeNull()
+  })
+})
+
+describe('hooks survive app moves and updates', () => {
+  const translocated = '/private/var/folders/ab/xyz/T/AppTranslocation/1234-ABCD/d/Claude Shojo.app/Contents/MacOS/Claude Shojo'
+
+  it('never points the hooks at a translocated copy', () => {
+    expect(isTranslocated(translocated)).toBe(true)
+    expect(isTranslocated('/Applications/Claude Shojo.app/Contents/MacOS/Claude Shojo')).toBe(false)
+    const inApps = (p: string) => p === '/Applications/Claude Shojo.app/Contents/MacOS/Claude Shojo'
+    expect(stableExecPath(translocated, inApps)).toBe('/Applications/Claude Shojo.app/Contents/MacOS/Claude Shojo')
+    const inHome = (p: string) => p === '/Users/me/Applications/Claude Shojo.app/Contents/MacOS/Claude Shojo'
+    expect(stableExecPath(translocated, inHome, '/Users/me')).toBe('/Users/me/Applications/Claude Shojo.app/Contents/MacOS/Claude Shojo')
+    expect(stableExecPath(translocated, () => false)).toBeNull()
+    expect(stableExecPath('/Applications/Claude Shojo.app/Contents/MacOS/Claude Shojo', () => false)).toBe('/Applications/Claude Shojo.app/Contents/MacOS/Claude Shojo')
+  })
+
+  it('finds Node.js outside the bare PATH apps get from Finder, then asks the login shell', () => {
+    const root = mkdtempSync(join(tmpdir(), 'shojo-node-'))
+    const node = join(root, 'node')
+    writeFileSync(node, '')
+    chmodSync(node, 0o755)
+    expect(findNode({ PATH: root }, 'darwin', () => null)).toBe(node)
+    expect(findNode({ PATH: '/nonexistent' }, 'darwin', () => '/Users/me/.nvm/versions/node/v22/bin/node')).toMatch(/node$/)
+    expect(findNode({ PATH: '/nonexistent' }, 'win32', () => '/x/node')).toBeNull()
+  })
+
+  it('repairs installed hooks whose command or script is out of date, and leaves others alone', () => {
+    const root = mkdtempSync(join(tmpdir(), 'shojo-repair-'))
+    const settingsPath = join(root, '.claude', 'settings.json')
+    const homeDir = join(root, '.claude-shojo')
+    const hookSourcePath = join(__dirname, '..', 'hook', 'claude-shojo-hook.cjs')
+    const make = (runtime: ConstructorParameters<typeof HookInstaller>[0]['runtime']) => new HookInstaller({ settingsPath, homeDir, hookSourcePath, runtime })
+    // Not installed: nothing to repair, nothing written.
+    expect(make({ kind: 'node', nodePath: 'node' }).repair()).toBe(false)
+    // Installed from a translocated copy (dead after a restart)…
+    make({ kind: 'electron', execPath: translocated }).install()
+    const settings = () => JSON.parse(readFileSync(settingsPath, 'utf8'))
+    expect(shojoHookCommands(settings())[0]).toContain('AppTranslocation')
+    // …the next launch rewrites every hook to the working command.
+    const now = make({ kind: 'node', nodePath: '/opt/homebrew/bin/node' })
+    expect(now.repair()).toBe(true)
+    expect(shojoHookCommands(settings())).toEqual([now.command])
+    expect(listShojoHookEvents(settings())).toHaveLength(CLAUDE_CODE_HOOK_EVENTS.length)
+    // Up to date: no rewrite (and no new backup file).
+    const files = readdirSync(join(root, '.claude')).length
+    expect(now.repair()).toBe(false)
+    expect(readdirSync(join(root, '.claude')).length).toBe(files)
+    // A stale copy of the hook script is refreshed too.
+    writeFileSync(now.installedScriptPath, '// old')
+    expect(now.repair()).toBe(true)
+    expect(readFileSync(now.installedScriptPath, 'utf8')).toBe(readFileSync(hookSourcePath, 'utf8'))
   })
 })

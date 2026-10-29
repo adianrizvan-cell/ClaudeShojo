@@ -74,6 +74,12 @@ export function ClaudeCodeTab(): ReactElement {
           </button>
         </div>
       </section>
+      {status.translocated && (
+        <Notice kind="warn">
+          macOS is running Claude Shojo from a temporary copy, so Claude Code can lose track of her after a restart. Quit her, drag Claude Shojo into Applications, run{' '}
+          <code>xattr -cr "/Applications/Claude Shojo.app"</code> in Terminal, and open her from Applications.
+        </Notice>
+      )}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
 
       <Section title="Status">
