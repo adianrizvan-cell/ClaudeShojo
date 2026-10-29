@@ -4,7 +4,19 @@
 
 A desktop VTuber companion for Claude. **Claude-chan**, a Live2D demon girl, sits on your desktop (on top of everything, even full-screen apps) and shows what Claude Code is doing: thinking, reading, editing, running commands, waiting for your approval, done, or stuck. Click the bubble above her head to talk to Claude through your own Claude Code. Electron + React + TypeScript, rendered with **Live2D Cubism**.
 
-<img width="420" alt="Claude-chan, assembled from her separately drawn parts" src="docs/images/claude-chan.png" />
+<p align="center">
+  <img width="300" alt="Demo: you ask her to fix a failing test; she thinks, reads, edits, runs the tests, waits for your approval, answers, and celebrates" src="docs/images/demo.webp" />
+  <br>
+  <sub>The real app and her Live2D model, recorded automatically (1.6× speed). <a href="docs/media/demo.mp4">Full-length video (MP4)</a></sub>
+</p>
+
+## Her states
+
+| | | | |
+|:-:|:-:|:-:|:-:|
+| <img width="170" alt="Idle" src="docs/images/states/idle.png"><br>**Idle** | <img width="170" alt="Typing a message into her bubble" src="docs/images/states/chat.png"><br>**You type to her** | <img width="170" alt="Thinking" src="docs/images/states/thinking.png"><br>**Thinking** | <img width="170" alt="Reading files" src="docs/images/states/reading.png"><br>**Reading files** |
+| <img width="170" alt="Editing code" src="docs/images/states/editing.png"><br>**Editing code** | <img width="170" alt="Running commands" src="docs/images/states/running.png"><br>**Running commands** | <img width="170" alt="Waiting for your approval" src="docs/images/states/waiting.png"><br>**Waiting for you** | <img width="170" alt="Answering in her speech bubble" src="docs/images/states/speaking.png"><br>**Answering** |
+| <img width="170" alt="Done" src="docs/images/states/success.png"><br>**Done** | <img width="170" alt="Error" src="docs/images/states/error.png"><br>**Error** | <img width="170" alt="Dancing to music" src="docs/images/states/dancing.png"><br>**Dancing to music** | <img width="170" alt="Sleepy" src="docs/images/states/sleepy.png"><br>**Sleepy** |
 
 ## Install (macOS)
 
