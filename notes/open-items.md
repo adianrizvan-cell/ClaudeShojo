@@ -14,6 +14,10 @@ Up: [Claude Shojo notes](README.md)
 - *Dance to music* hearing real system audio (macOS loopback capture).
 - The Cubism Core download and model bundling inside the release (checked by the workflow itself).
 
+## Release gotcha
+
+The workflow token can't publish a release whose tag points at a commit that changes `.github/workflows/` (build-6 failed this way). Run *Release* again after any later commit that doesn't touch workflows.
+
 ## Needs your decision
 
 - **Remove the macOS warning completely:** requires Apple's Developer Program ($99/year) for notarization; the workflow can be extended with your certificate as secrets.

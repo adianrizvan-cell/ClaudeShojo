@@ -29,7 +29,8 @@ A second workflow, [`model-branch.yml`](../.github/workflows/model-branch.yml), 
 | build-3 | Fix for the invisible model ([note](2026-10-29-invisible-model-fix.md)). |
 | build-4 | Never started: the macOS job waited ~15 min for a runner and was cancelled. |
 | build-5 | Claude Code chat, emotes, snapping, music, bundled Core and model, ad-hoc signing. Model rigged, but the macOS job was cancelled again after 15 min without a runner. |
-| build-6 | The Mac app is now packaged on Linux (`.zip`, unsigned); the rig is cached. |
+| build-6 | The Mac app is now packaged on Linux (`.zip`, unsigned); the rig is cached. Built, but publishing failed (HTTP 403): the workflow token may not create a release tag on a commit that changes workflow files. |
+| build-7 | Published from a commit without workflow changes: both Mac zips (Core and model inside), model zip, GIF. Head-anchored bubbles, new icon. |
 
 ## Installing
 
