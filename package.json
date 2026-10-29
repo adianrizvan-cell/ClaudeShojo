@@ -72,6 +72,14 @@
         "filter": [
           "live2dcubismcore.min.js"
         ]
+      },
+      {
+        "from": "resources/emotes",
+        "to": "emotes"
+      },
+      {
+        "from": "resources/models",
+        "to": "models"
       }
     ],
     "win": {

@@ -21,8 +21,11 @@ export function AppearanceTab({ appInfo }: { appInfo: AppInfo | null }): ReactEl
         <Row label="Opacity" hint={appInfo && !appInfo.opacitySupported ? 'Applied in the page on this platform' : undefined}>
           <Slider value={a.opacity} min={0.2} max={1} step={0.05} onChange={(opacity) => void update({ avatar: { opacity } })} format={(v) => `${Math.round(v * 100)}%`} />
         </Row>
-        <Row label="Always on top">
+        <Row label="Always on top" hint="Also keeps her on every desktop and over full-screen apps.">
           <Toggle checked={a.alwaysOnTop} onChange={(alwaysOnTop) => void update({ avatar: { alwaysOnTop } })} label="Always on top" />
+        </Row>
+        <Row label="Snap to corners" hint="Drop her near a corner of the screen and she slides into it.">
+          <Toggle checked={a.snapToCorners} onChange={(snapToCorners) => void update({ avatar: { snapToCorners } })} label="Snap to corners" />
         </Row>
         <Row
           label="Mouse interaction"
@@ -61,8 +64,20 @@ export function AppearanceTab({ appInfo }: { appInfo: AppInfo | null }): ReactEl
         <Row label="Show tool details" hint="Show command descriptions / file names from Claude Code in the bubble.">
           <Toggle checked={a.showToolDetails} onChange={(showToolDetails) => void update({ avatar: { showToolDetails } })} label="Tool details" />
         </Row>
+        <Row label="Thought bubble" hint="While Claude Code thinks or works, she thinks about it: an emote for thinking, reading, editing, running commands, searching, the web, waiting for you, done and errors.">
+          <Toggle checked={a.showThoughtBubble} onChange={(showThoughtBubble) => void update({ avatar: { showThoughtBubble } })} label="Thought bubble" />
+          <button className="btn btn-small" onClick={() => void api.invoke('emotes:openFolder')}>
+            Open emotes folder
+          </button>
+        </Row>
+        <Row
+          label="Dance to music"
+          hint="She bobs her head and sways to music playing on your computer. The sound is analysed on your computer and never recorded or sent anywhere. macOS asks once for Screen & System Audio Recording permission (the app only uses the audio)."
+        >
+          <Toggle checked={a.danceToMusic} onChange={(danceToMusic) => void update({ avatar: { danceToMusic } })} label="Dance to music" />
+        </Row>
       </Section>
-      <Notice>Tip: drag the avatar to move it, right-click for a quick menu, double-click to open chat.</Notice>
+      <Notice>Tip: drag her to move her, right-click for a quick menu, click the bubble above her head (or double-click her) to talk.</Notice>
     </>
   )
 }

@@ -1,7 +1,8 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, net, protocol, safeStorage, session, shell, type IpcMainInvokeEvent, type Tray } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, net, protocol, safeStorage, session, shell, type IpcMainInvokeEvent, type Tray } from 'electron'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AvatarStateMachine } from '@shared/stateMachine'
@@ -11,9 +12,11 @@ import { INVOKE_CHANNELS, type AppInfo, type ClaudeCodeStatus, type EventMap, ty
 import { AvatarWindow, NATIVE_OPACITY, preloadPath } from './avatarWindow'
 import { BridgeServer } from './bridgeServer'
 import { ChatService } from './chatService'
+import { ClaudeCodeChat, findClaudeCli } from './claudeCodeChat'
 import { HookInstaller, findOnPath, type HookRuntime } from './hookInstaller'
 import { buildAvatarMenu, createTray, refreshTray, type MenuActions } from './menus'
 import { ModelLibrary } from './modelLibrary'
+import { EmoteLibrary } from './emotes'
 import { claudeUserSettingsPath, shojoHome } from './paths'
 import { SecretStore } from './secrets'
 import { SettingsStore } from './settingsStore'
@@ -34,6 +37,10 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'shojo', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
 ])
 
+// "Dance to music" listens to system audio through screen capture loopback; on macOS
+// these turn on Chromium's system-audio capture (ScreenCaptureKit / Core Audio taps).
+if (process.platform === 'darwin') app.commandLine.appendSwitch('enable-features', 'MacLoopbackAudioForScreenShare,MacSckSystemAudioLoopbackOverride,MacCatapLoopbackAudioForScreenShare')
+
 // Transparent windows need compositing; on Linux without a compositor this is a no-op.
 if (process.platform === 'linux') app.commandLine.appendSwitch('enable-transparent-visuals')
 
@@ -52,8 +59,13 @@ const library = new ModelLibrary({
   vendorDir: join(userData, 'vendor'),
   bundledCoreDir: join(resourcesDir, 'cubism')
 })
+const emotes = new EmoteLibrary({ app: join(resourcesDir, 'emotes'), user: join(userData, 'emotes') })
+let emoteWatcher: FSWatcher | null = null
 let secrets: SecretStore
-let chat: ChatService
+let apiChat: ChatService
+let ccChat: ClaudeCodeChat
+/** The chat backend chosen in settings (Claude Code by default). */
+const chat = (): ChatService | ClaudeCodeChat => (store.get().integrations.chatBackend === 'anthropicApi' ? apiChat : ccChat)
 let bridge: BridgeServer | null = null
 let tray: Tray | null = null
 let panel: BrowserWindow | null = null
@@ -143,7 +155,11 @@ const shortcutHandlers: Record<ShortcutAction, () => void> = {
     store.update({ avatar: { interaction: cur === 'clickThrough' ? 'smart' : 'clickThrough' } })
   },
   openPanel: () => void openPanel(),
-  openChat: () => void openPanel('chat')
+  openChat: () => {
+    store.update({ avatar: { visible: true } })
+    avatar.focus()
+    avatar.send('avatar:command', { type: 'compose' })
+  }
 }
 let shortcutErrors: string[] = []
 
@@ -200,6 +216,20 @@ store.on('change', (next: Settings, prev: Settings) => {
   if (next.behavior.showTrayIcon !== prev.behavior.showTrayIcon) applyTray(next)
   if (next.avatar.visible !== prev.avatar.visible) broadcast('avatar:visibility', next.avatar.visible)
 })
+
+/** Claude-chan ships inside the app (resources/models): install her and pick her the first time. */
+function installBundledModel(): void {
+  const dir = join(resourcesDir, 'models', 'claude-chan')
+  const entry = existsSync(dir) ? readdirSync(dir).find((f) => f.endsWith('.model3.json')) : undefined
+  if (!entry) return
+  try {
+    const { model, firstInstall } = library.syncBundledModel(join(dir, entry), 'claude-chan', 'Claude-chan')
+    const active = store.get().avatar.activeModelId
+    if (firstInstall || !active || !library.get(active)) store.update({ avatar: { activeModelId: model.id } })
+  } catch (e) {
+    console.error('[models] could not install the bundled model:', e)
+  }
+}
 
 function toggleAvatar(): void {
   store.update({ avatar: { visible: !store.get().avatar.visible } })
@@ -310,6 +340,7 @@ const handlers: { [C in InvokeChannel]: Handler<C> } = {
   },
   'avatar:openPanel': (_e, tab) => void openPanel(tab),
   'avatar:resetPosition': () => avatar.resetPosition(),
+  'avatar:focus': () => avatar.focus(),
   'avatar:command': (_e, cmd) => avatar.send('avatar:command', cmd),
   'models:list': () => library.list(),
   'models:import': async (e, model3Path) => {
@@ -384,13 +415,41 @@ const handlers: { [C in InvokeChannel]: Handler<C> } = {
   'claudeCode:selfTest': () => claudeCodeSelfTest(),
   'chat:send': async (_e, text) => {
     // Errors are reported through chat:status; the call itself resolves immediately.
-    chat.send(String(text)).catch((err) => {
+    chat().send(String(text)).catch((err) => {
       broadcast('chat:status', { phase: 'error', message: (err as Error).message })
     })
   },
-  'chat:cancel': () => chat.cancel(),
-  'chat:reset': () => chat.reset(),
-  'chat:history': () => chat.snapshot(),
+  'chat:cancel': () => chat().cancel(),
+  'chat:reset': () => chat().reset(),
+  'chat:history': () => chat().snapshot(),
+  'claudeCode:chatInfo': async () => {
+    const cfg = store.get().integrations.claudeCode
+    const { path } = await findClaudeCli(cfg.cliPath)
+    return { cliPath: path, cwd: cfg.chatCwd || homedir(), sessionId: cfg.chatSessionId }
+  },
+  'claudeCode:openInTerminal': async () => {
+    const cfg = store.get().integrations.claudeCode
+    const { path } = await findClaudeCli(cfg.cliPath)
+    if (!path) return { error: 'Claude Code (the `claude` command) was not found.' }
+    const cwd = cfg.chatCwd || homedir()
+    const q = (v: string): string => `'${v.replace(/'/g, `'\\''`)}'`
+    const resume = cfg.chatSessionId ? ` --resume ${q(cfg.chatSessionId)}` : ''
+    if (process.platform === 'win32') {
+      spawn('cmd.exe', ['/c', 'start', 'cmd.exe', '/k', `cd /d "${cwd}" && "${path}"${cfg.chatSessionId ? ` --resume ${cfg.chatSessionId}` : ''}`], { detached: true, stdio: 'ignore' }).unref()
+      return {}
+    }
+    // A .command file opens in Terminal on macOS (and in the default terminal on most Linux desktops).
+    const script = join(tmpdir(), `claude-shojo-${Date.now()}.command`)
+    writeFileSync(script, `#!/bin/sh\ncd ${q(cwd)} && exec ${q(path)}${resume}\n`, { mode: 0o755 })
+    const err = await shell.openPath(script)
+    return err ? { error: err } : {}
+  },
+  'emotes:list': () => emotes.list(),
+  'emotes:openFolder': () => void shell.openPath(emotes.ensureUserFolders()),
+  'app:pickFolder': async (e) => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender)!, { title: 'Choose the folder Claude Code works in', properties: ['openDirectory', 'createDirectory'] })
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+  },
   'apiKey:status': () => secrets.status(),
   'apiKey:set': (_e, key, persist) => secrets.setApiKey(String(key), !!persist),
   'apiKey:clear': () => secrets.clear(),
@@ -444,7 +503,11 @@ function registerProtocol(): void {
   protocol.handle('shojo', async (req) => {
     const u = new URL(req.url)
     const file =
-      u.host === 'audio' ? audioFiles.get(u.pathname.replace(/^\//, '')) ?? null : library.resolveProtocolPath(u.host, u.pathname)
+      u.host === 'audio'
+        ? audioFiles.get(u.pathname.replace(/^\//, '')) ?? null
+        : u.host === 'emotes'
+          ? emotes.resolve(u.pathname)
+          : library.resolveProtocolPath(u.host, u.pathname)
     if (!file) return new Response('Not found', { status: 404 })
     const res = await net.fetch(pathToFileURL(file).toString())
     const headers = new Headers(res.headers)
@@ -477,20 +540,41 @@ app.on('web-contents-created', (_e, contents) => {
 
 app.whenReady().then(async () => {
   secrets = new SecretStore(join(userData, 'secrets.json'), safeStorage)
-  chat = new ChatService(
+  apiChat = new ChatService(
     () => secrets.getApiKey(),
     () => store.get().integrations.anthropic
   )
-  chat.on('message', (m) => broadcast('chat:message', m))
-  chat.on('delta', (d) => broadcast('chat:delta', d))
-  chat.on('status', (s) => broadcast('chat:status', s))
-  chat.on('avatar', dispatch)
+  ccChat = new ClaudeCodeChat(
+    () => store.get().integrations.claudeCode,
+    (chatSessionId) => store.update({ integrations: { claudeCode: { chatSessionId } } })
+  )
+  for (const c of [apiChat, ccChat] as Array<ChatService | ClaudeCodeChat>) {
+    c.on('message', (m) => broadcast('chat:message', m))
+    c.on('delta', (d) => broadcast('chat:delta', d))
+    c.on('status', (s) => broadcast('chat:status', s))
+    c.on('avatar', dispatch)
+  }
 
-  // Microphone (for optional mic lip sync) is the only permission the app ever grants.
+  // Microphone (optional mic lip sync) and, with "dance to music" on, system audio are
+  // the only things the app ever asks for.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb, details) => {
     const mediaTypes = (details as { mediaTypes?: string[] }).mediaTypes ?? []
+    if (permission === 'display-capture') return cb(store.get().avatar.danceToMusic)
     cb(permission === 'media' && mediaTypes.every((t) => t === 'audio'))
   })
+  // getDisplayMedia from the avatar: the whole screen as the source, but the renderer
+  // drops the video at once and only analyses the audio loopback.
+  session.defaultSession.setDisplayMediaRequestHandler(
+    (request, callback) => {
+      const fromAvatar = !!avatar.win && request.frame?.url === avatar.win.webContents.getURL()
+      if (!fromAvatar || !store.get().avatar.danceToMusic) return callback({})
+      desktopCapturer
+        .getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } })
+        .then((sources) => callback(sources[0] ? { video: sources[0], audio: 'loopback' } : {}))
+        .catch(() => callback({}))
+    },
+    { useSystemPicker: false }
+  )
 
   registerProtocol()
   registerIpc()
@@ -503,7 +587,20 @@ app.whenReady().then(async () => {
   registerShortcuts(s)
   applyTray(s)
   await applyBridge(s)
+  installBundledModel()
   await avatar.create()
+
+  // New emote images show up without a restart.
+  try {
+    mkdirSync(join(userData, 'emotes'), { recursive: true })
+    let t: NodeJS.Timeout | null = null
+    emoteWatcher = watch(join(userData, 'emotes'), { recursive: process.platform !== 'linux' }, () => {
+      if (t) clearTimeout(t)
+      t = setTimeout(() => broadcast('emotes:changed', emotes.list()), 400)
+    })
+  } catch (e) {
+    console.warn('[emotes] cannot watch the emotes folder:', e)
+  }
 
   if (E2E) {
     ;(globalThis as Record<string, unknown>).__shojo = { store, machine, library, avatar, bridge: () => bridge, hookInstaller, claudeCodeSelfTest, openPanel }
@@ -517,6 +614,7 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
+  emoteWatcher?.close()
   store.flush()
   void bridge?.stop()
 })

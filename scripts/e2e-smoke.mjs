@@ -10,7 +10,7 @@
 // Screenshots go to $SHOJO_SCREENSHOTS (default: ./test-results).
 import { _electron as electron } from 'playwright'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -158,6 +158,55 @@ try {
   await avatar.waitForSelector('.avatar-root[data-state="thinking"]', { timeout: 5000 })
   check('panel state tester drives the avatar', true)
   await panel.click('button:has-text("Idle")')
+
+  // ---- thought bubble with emotes -----------------------------------------------------------
+  await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'tool.start', source: 'manual', sessionId: 'tb', tool: 'Edit', detail: 'App.tsx' }))
+  try {
+    await avatar.waitForSelector('.thought[data-emote="editing"]', { timeout: 5000 })
+    await sleep(500)
+    await avatar.screenshot({ path: join(shots, 'thought-editing.png'), omitBackground: true })
+    check('thought bubble shows the editing emote while Claude edits', true)
+  } catch {
+    check('thought bubble shows the editing emote while Claude edits', false)
+  }
+  await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'reset', source: 'manual' }))
+
+  // ---- chat bubble → Claude Code (a stand-in `claude` that replays real stream-json output) ----
+  if (process.platform !== 'win32') {
+    const fake = join(tmp, 'fake-claude.sh')
+    const fixture = join(root, 'tests/fixtures/claude-print-stream.jsonl')
+    writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$*" > "${join(tmp, 'fake-claude-args.txt')}"\ncat > "${join(tmp, 'fake-claude-stdin.txt')}"\ncat "${fixture}"\n`, { mode: 0o755 })
+    await app.evaluate((_e, cliPath) => globalThis.__shojo.store.update({ integrations: { chatBackend: 'claudeCode', claudeCode: { cliPath, chatSessionId: null } } }), fake)
+    try {
+      await avatar.click('.chat-bubble-button')
+      await avatar.waitForSelector('.bubble-compose textarea', { timeout: 3000 })
+      await sleep(500)
+      await avatar.screenshot({ path: join(shots, 'chat-compose.png'), omitBackground: true })
+      await avatar.fill('.bubble-compose textarea', 'Say hi in five words.')
+      await avatar.press('.bubble-compose textarea', 'Enter')
+      await avatar.waitForSelector('.bubble-reply:has-text("friendly fellow human")', { timeout: 10_000 })
+      await sleep(500)
+      await avatar.screenshot({ path: join(shots, 'chat-reply.png'), omitBackground: true })
+      const sent = readFileSync(join(tmp, 'fake-claude-stdin.txt'), 'utf8')
+      const sid = await app.evaluate(() => globalThis.__shojo.store.get().integrations.claudeCode.chatSessionId)
+      check('chat bubble → Claude Code → reply in her bubble', sent === 'Say hi in five words.' && sid === 'SESSION', `stdin ${JSON.stringify(sent)}, session ${sid}`)
+    } catch (e) {
+      check('chat bubble → Claude Code → reply in her bubble', false, String(e).split('\n')[0])
+    }
+  }
+
+  // ---- drop her near a corner: she snaps into it ---------------------------------------------
+  const snap = await app.evaluate(async ({ screen }) => {
+    const a = globalThis.__shojo.avatar
+    const work = screen.getDisplayMatching(a.win.getBounds()).workArea
+    const [w, h] = a.win.getSize()
+    a.win.setBounds({ x: work.x + work.width - w - 60, y: work.y + work.height - h - 50, width: w, height: h })
+    a.dragEnd()
+    await new Promise((r) => setTimeout(r, 400))
+    const b = a.win.getBounds()
+    return { b, want: { x: work.x + work.width - w, y: work.y + work.height - h } }
+  })
+  check('dropped near the bottom-right corner, she snaps into it', snap.b.x === snap.want.x && snap.b.y === snap.want.y, JSON.stringify(snap))
 
   // ---- optional: real Live2D model ------------------------------------------------------------
   if (process.env.SHOJO_TEST_CORE && process.env.SHOJO_TEST_MODEL) {

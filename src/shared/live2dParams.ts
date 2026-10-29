@@ -54,7 +54,7 @@ const EXPRESSION_HINTS: Record<ExpressionName, string[]> = {
   sleepy: ['sleep', 'tired', 'drowsy'],
   error: ['error', 'sad', 'cry', 'panic', 'angry'],
   focused: ['focus', 'serious', 'determined'],
-  worried: ['worr', 'nervous', 'troubl', 'sweat']
+  worried: ['worr', 'nervous', 'troubl', 'sweat', 'shy']
 }
 
 export function autoMapExpressions(available: string[]): Partial<Record<ExpressionName, string>> {

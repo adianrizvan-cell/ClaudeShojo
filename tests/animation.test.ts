@@ -162,3 +162,37 @@ describe('live2d parameter mapping', () => {
     })
   })
 })
+
+describe('dancing to music', () => {
+  it('nods on the beat and sways, only while music plays', async () => {
+    const { AvatarAnimator } = await import('@shared/animator')
+    const base = { state: 'idle' as const, sleepy: false, flash: null, stateAge: 5, gaze: null, mouth: null, intensity: 1 }
+    const still = new AvatarAnimator(1)
+    const dancer = new AvatarAnimator(1)
+    const diffs: number[] = []
+    const ys: Array<{ phase: number; dy: number }> = []
+    for (let i = 0; i < 600; i++) {
+      const phase = (i / 30) % 1 // 120 BPM at 60 fps
+      const a = still.update(1 / 60, base).params
+      const b = dancer.update(1 / 60, { ...base, music: { phase, strength: 1 } }).params
+      diffs.push(Math.abs(b.angleZ! - a.angleZ!))
+      if (i > 300) ys.push({ phase, dy: b.angleY! - a.angleY! })
+    }
+    expect(Math.max(...diffs)).toBeGreaterThan(5)
+    // head lowest (most negative) on the beat, back up between beats
+    const onBeat = ys.filter((y) => y.phase < 0.05).map((y) => y.dy)
+    const offBeat = ys.filter((y) => Math.abs(y.phase - 0.5) < 0.05).map((y) => y.dy)
+    expect(Math.max(...onBeat)).toBeLessThan(Math.min(...offBeat) - 3)
+    // waiting for approval: she stays still
+    const busy = new AvatarAnimator(2)
+    const ref = new AvatarAnimator(2)
+    let maxDiff = 0
+    for (let i = 0; i < 120; i++) {
+      const s = { ...base, state: 'waitingApproval' as const }
+      const a = ref.update(1 / 60, s).params
+      const b = busy.update(1 / 60, { ...s, music: { phase: (i / 30) % 1, strength: 1 } }).params
+      maxDiff = Math.max(maxDiff, Math.abs(b.angleZ! - a.angleZ!))
+    }
+    expect(maxDiff).toBeLessThan(0.01)
+  })
+})

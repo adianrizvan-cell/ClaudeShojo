@@ -51,7 +51,13 @@ export const SettingsSchema = z.object({
       showSpeechBubble: bool(true),
       showToolDetails: bool(true),
       sleepyAfterMinutes: num(0, 240, 10),
-      micLipSync: bool(false)
+      micLipSync: bool(false),
+      /** Drag her near a screen corner and she snaps into it. */
+      snapToCorners: bool(true),
+      /** Show a thought bubble with emotes while Claude Code works. */
+      showThoughtBubble: bool(true),
+      /** Bob and sway to music playing on the computer (captures system audio locally). */
+      danceToMusic: bool(false)
     })
     .prefault({}),
   behavior: z
@@ -65,9 +71,21 @@ export const SettingsSchema = z.object({
       claudeCode: z
         .object({
           enabled: bool(true),
-          port: z.number().int().min(1024).max(65535).catch(DEFAULT_BRIDGE_PORT).default(DEFAULT_BRIDGE_PORT)
+          port: z.number().int().min(1024).max(65535).catch(DEFAULT_BRIDGE_PORT).default(DEFAULT_BRIDGE_PORT),
+          /** Folder Claude Code works in when you chat through her ('' = your home folder). */
+          chatCwd: z.string().max(1000).catch('').default(''),
+          /** Permission mode for chat sessions (headless: anything that would ask is declined). */
+          chatPermissionMode: z.enum(['default', 'acceptEdits', 'auto', 'plan']).catch('default').default('default'),
+          /** Model alias or name passed to `claude --model` ('' = your Claude Code default). */
+          chatModel: z.string().max(100).catch('').default(''),
+          /** Session the chat continues (`claude --resume`); null starts a new one. */
+          chatSessionId: z.string().max(200).nullable().catch(null).default(null),
+          /** Path to the `claude` executable ('' = find it automatically). */
+          cliPath: z.string().max(1000).catch('').default('')
         })
         .prefault({}),
+      /** Where chat messages go: your Claude Code login, or the Anthropic API with a key. */
+      chatBackend: z.enum(['claudeCode', 'anthropicApi']).catch('claudeCode').default('claudeCode'),
       anthropic: z
         .object({
           enabled: bool(false),

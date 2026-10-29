@@ -22,10 +22,13 @@ export function ChatTab(): ReactElement {
   const [input, setInput] = useState('')
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [keyError, setKeyError] = useState<string | null>(null)
+  const [ccInfo, setCcInfo] = useState<{ cliPath: string | null; cwd: string; sessionId: string | null } | null>(null)
+  const [termError, setTermError] = useState<string | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     void api.invoke('apiKey:status').then(setKeyStatus)
+    void api.invoke('claudeCode:chatInfo').then(setCcInfo)
     void api.invoke('chat:history').then((h) => {
       setMessages(h.messages)
       setStatus(h.status)
@@ -49,8 +52,11 @@ export function ChatTab(): ReactElement {
 
   if (!settings || !keyStatus) return <p>Loading…</p>
   const cfg = settings.integrations.anthropic
+  const cc = settings.integrations.claudeCode
+  const viaClaudeCode = settings.integrations.chatBackend === 'claudeCode'
   const busy = status.phase === 'waiting' || status.phase === 'streaming'
-  const ready = cfg.enabled && keyStatus.configured
+  const ready = viaClaudeCode ? !!ccInfo?.cliPath : cfg.enabled && keyStatus.configured
+  const refreshInfo = (): void => void api.invoke('claudeCode:chatInfo').then(setCcInfo)
 
   const send = (): void => {
     const text = input.trim()
@@ -62,9 +68,12 @@ export function ChatTab(): ReactElement {
   return (
     <>
       <Section title="Chat with Claude">
-        {!ready && (
+        {!ready && viaClaudeCode && ccInfo && (
+          <Notice kind="warn">Claude Code (the `claude` command) was not found. Install it from claude.com/claude-code, or set its path below.</Notice>
+        )}
+        {!ready && !viaClaudeCode && (
           <Notice kind="warn">
-            Optional: chat uses the Anthropic API with your own API key (billed to your Anthropic account). {!keyStatus.configured && 'Add a key below. '}
+            Chat uses the Anthropic API with your own API key (billed to your Anthropic account). {!keyStatus.configured && 'Add a key below. '}
             {!cfg.enabled && 'Then enable chat.'}
           </Notice>
         )}
@@ -111,6 +120,95 @@ export function ChatTab(): ReactElement {
         </form>
       </Section>
 
+      <Section title="Where chats go">
+        <Row label="Chat with" hint="Claude Code uses your Claude login and subscription, and every chat is a normal Claude Code session you can continue in a terminal. The Anthropic API needs an API key and is billed per use.">
+          <Select
+            value={settings.integrations.chatBackend}
+            options={[
+              { value: 'claudeCode', label: 'Claude Code (recommended)' },
+              { value: 'anthropicApi', label: 'Anthropic API key' }
+            ]}
+            onChange={(chatBackend) => void update({ integrations: { chatBackend } }).then(() => api.invoke('chat:history')).then((h) => {
+              setMessages(h.messages)
+              setStatus(h.status)
+            })}
+          />
+        </Row>
+      </Section>
+
+      {viaClaudeCode && (
+        <Section title="Claude Code">
+          <Row label="Claude Code" hint={ccInfo?.cliPath ? `Found: ${ccInfo.cliPath}` : 'Not found yet. Set the path to the `claude` command if it is installed somewhere unusual.'}>
+            <div className="inline-row">
+              <input
+                className="input"
+                placeholder="Find automatically"
+                defaultValue={cc.cliPath}
+                onBlur={(e) => void update({ integrations: { claudeCode: { cliPath: e.target.value.trim() } } }).then(refreshInfo)}
+              />
+              <button className="btn btn-small" onClick={refreshInfo}>
+                Check again
+              </button>
+            </div>
+          </Row>
+          <Row label="Working folder" hint="The folder Claude Code works in when you chat with her. Its CLAUDE.md and project settings apply.">
+            <div className="inline-row">
+              <code className="path">{ccInfo?.cwd ?? '…'}</code>
+              <button
+                className="btn btn-small"
+                onClick={async () => {
+                  const dir = await api.invoke('app:pickFolder')
+                  if (dir) await update({ integrations: { claudeCode: { chatCwd: dir } } })
+                  refreshInfo()
+                }}
+              >
+                Choose…
+              </button>
+            </div>
+          </Row>
+          <Row
+            label="Permissions"
+            hint="She can't show Claude Code's approval prompts, so anything that would ask is declined and she tells you. Accept edits lets Claude edit files in the working folder without asking; Auto lets Claude Code's safety classifier decide; Plan only reads."
+          >
+            <Select
+              value={cc.chatPermissionMode}
+              options={[
+                { value: 'default', label: 'Ask (declined in chat)' },
+                { value: 'acceptEdits', label: 'Accept edits' },
+                { value: 'auto', label: 'Auto' },
+                { value: 'plan', label: 'Plan (read-only)' }
+              ]}
+              onChange={(chatPermissionMode) => void update({ integrations: { claudeCode: { chatPermissionMode } } })}
+            />
+          </Row>
+          <Row label="Model" hint="Leave on default to use your Claude Code model setting.">
+            <Select
+              value={cc.chatModel}
+              options={[
+                { value: '', label: 'Claude Code default' },
+                { value: 'opus', label: 'Opus' },
+                { value: 'sonnet', label: 'Sonnet' },
+                { value: 'haiku', label: 'Haiku (fastest)' }
+              ]}
+              onChange={(chatModel) => void update({ integrations: { claudeCode: { chatModel } } })}
+            />
+          </Row>
+          <Row label="Continue in a terminal" hint={cc.chatSessionId ? `Session ${cc.chatSessionId.slice(0, 8)}… (also listed under claude --resume)` : 'Starts after your first message.'}>
+            <button
+              className="btn"
+              onClick={async () => {
+                const r = await api.invoke('claudeCode:openInTerminal')
+                setTermError(r.error ?? null)
+              }}
+            >
+              Open in Terminal
+            </button>
+            {termError && <Notice kind="error">{termError}</Notice>}
+          </Row>
+        </Section>
+      )}
+
+      {!viaClaudeCode && (
       <Section title="Anthropic API">
         <Row label="Enable chat">
           <Toggle checked={cfg.enabled} onChange={(enabled) => void update({ integrations: { anthropic: { enabled } } })} label="Enable chat" />
@@ -174,6 +272,7 @@ export function ChatTab(): ReactElement {
           />
         </Row>
       </Section>
+      )}
 
       <Section title="Voice & lip sync">
         <Row label="Speak replies aloud" hint="Uses your system’s text-to-speech voices. The mouth follows the words as they are spoken (text-driven, because system TTS does not expose its audio).">

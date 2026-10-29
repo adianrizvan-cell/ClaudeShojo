@@ -64,9 +64,17 @@ Settings → **Claude Code** → *Install hooks* → *Run self-test* → start a
 
 The hooks are asynchronous (Stop/StopFailure are synchronous but instant) and print nothing, so they cannot block or change Claude Code. Your existing `settings.json` is backed up first. The app only sees what the documented hooks report; it has no access to the Claude desktop app’s internals.
 
-## Chat with Claude (optional)
+## Talk to her (through Claude Code)
 
-Settings → **Chat**: paste an Anthropic API key (from console.anthropic.com), enable chat, and talk to her. Defaults: model `claude-opus-5-5`, low effort for snappy replies (changeable), streaming, and server-side refusal fallback. The key is stored only in the main process, encrypted with the OS keychain (Electron `safeStorage`), or kept for the session only if encryption isn’t available. `ANTHROPIC_API_KEY` in the environment also works. Usage is billed to your Anthropic account.
+Click the little speech bubble above her head (or double-click her, or press `Ctrl+Alt+Shift+K`), type, and press Enter. The message goes to **your own Claude Code** (`claude -p`): no API key, your Claude login and settings, and the reply appears in her speech bubble. Every chat is a normal Claude Code session, so Settings → **Chat** → *Open in Terminal* continues it in `claude --resume`. Choose the folder Claude works in and its permission mode there (she can't show approval prompts, so anything that would ask is declined and she says so).
+
+While Claude Code works (in her chat or any terminal with the hooks installed), she shows it: a thinking pose, and a **thought bubble** with an emote for thinking, reading, editing, running commands, searching, the web, waiting for your approval, done and errors. Put your own images in Settings → **Appearance** → *Open emotes folder* (one folder per state); without them she uses emoji.
+
+Also in **Appearance**: drop her near a screen corner and she **snaps into it**; with *Always on top* she stays **over full-screen apps** and on every desktop; and *Dance to music* makes her **bob and sway to whatever your computer is playing** (system audio is analysed locally; macOS asks once for Screen & System Audio Recording permission).
+
+### Anthropic API instead (optional)
+
+Settings → **Chat** → *Chat with: Anthropic API key*: paste an Anthropic API key (from console.anthropic.com), enable chat, and talk to her. Defaults: model `claude-opus-5-5`, low effort for snappy replies (changeable), streaming, and server-side refusal fallback. The key is stored only in the main process, encrypted with the OS keychain (Electron `safeStorage`), or kept for the session only if encryption isn’t available. `ANTHROPIC_API_KEY` in the environment also works. Usage is billed to your Anthropic account.
 
 ## Keyboard shortcuts (global, configurable)
 
@@ -75,7 +83,7 @@ Settings → **Chat**: paste an Anthropic API key (from console.anthropic.com), 
 | `Ctrl+Alt+Shift+H` | Show / hide avatar |
 | `Ctrl+Alt+Shift+L` | Toggle click-through lock |
 | `Ctrl+Alt+Shift+S` | Open settings |
-| `Ctrl+Alt+Shift+K` | Open chat |
+| `Ctrl+Alt+Shift+K` | Type a message to her |
 | `Ctrl+1…7` (in settings) | Switch tabs; `Esc` closes settings |
 
 ## Development

@@ -2,6 +2,7 @@ import type { AvatarEvent } from './events'
 import type { DeepPartial, Settings } from './settings'
 import type { AvatarSnapshot } from './stateMachine'
 import type { Model3Summary } from './model3'
+import type { EmoteKey } from './emotes'
 
 export interface InstalledModel {
   id: string
@@ -81,6 +82,7 @@ export type AvatarCommand =
   | { type: 'speakText'; text: string }
   | { type: 'previewExpression'; name: string }
   | { type: 'reloadModel' }
+  | { type: 'compose' }
 
 /** Request/response channels (renderer → main, via ipcRenderer.invoke). */
 export interface InvokeMap {
@@ -96,6 +98,7 @@ export interface InvokeMap {
   'avatar:contextMenu': { args: []; result: void }
   'avatar:openPanel': { args: [tab?: string]; result: void }
   'avatar:resetPosition': { args: []; result: void }
+  'avatar:focus': { args: []; result: void }
   'avatar:command': { args: [cmd: AvatarCommand]; result: void }
   'models:list': { args: []; result: InstalledModel[] }
   'models:import': { args: [model3Path?: string]; result: { model?: InstalledModel; error?: string; canceled?: boolean } }
@@ -112,6 +115,11 @@ export interface InvokeMap {
   'chat:cancel': { args: []; result: void }
   'chat:reset': { args: []; result: void }
   'chat:history': { args: []; result: { messages: ChatMessage[]; status: ChatStatus } }
+  'claudeCode:chatInfo': { args: []; result: { cliPath: string | null; cwd: string; sessionId: string | null } }
+  'claudeCode:openInTerminal': { args: []; result: { error?: string } }
+  'app:pickFolder': { args: []; result: string | null }
+  'emotes:list': { args: []; result: Record<EmoteKey, string[]> }
+  'emotes:openFolder': { args: []; result: void }
   'apiKey:status': { args: []; result: ApiKeyStatus }
   'apiKey:set': { args: [key: string, persist: boolean]; result: ApiKeyStatus }
   'apiKey:clear': { args: []; result: ApiKeyStatus }
@@ -134,6 +142,7 @@ export interface EventMap {
   'models:changed': InstalledModel[]
   'avatar:visibility': boolean
   'panel:navigate': string
+  'emotes:changed': Record<EmoteKey, string[]>
 }
 
 export type InvokeChannel = keyof InvokeMap
@@ -152,6 +161,7 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'avatar:contextMenu',
   'avatar:openPanel',
   'avatar:resetPosition',
+  'avatar:focus',
   'avatar:command',
   'models:list',
   'models:import',
@@ -168,6 +178,11 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'chat:cancel',
   'chat:reset',
   'chat:history',
+  'claudeCode:chatInfo',
+  'claudeCode:openInTerminal',
+  'app:pickFolder',
+  'emotes:list',
+  'emotes:openFolder',
   'apiKey:status',
   'apiKey:set',
   'apiKey:clear',
@@ -188,7 +203,8 @@ export const EVENT_CHANNELS: readonly EventChannel[] = [
   'avatar:command',
   'models:changed',
   'avatar:visibility',
-  'panel:navigate'
+  'panel:navigate',
+  'emotes:changed'
 ]
 
 /** The API exposed on `window.shojo` by the preload script. */

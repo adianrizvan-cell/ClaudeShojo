@@ -22,3 +22,7 @@ __pycache__/
 
 # Downloaded rig builds (kept on the model-files branch, not here)
 art/rig/
+
+# Models bundled by the release workflow (built from art/parts by PSD2Live)
+resources/models/*
+!resources/models/README.md

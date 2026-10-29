@@ -23,6 +23,9 @@ env:
 jobs:
   app:
     name: App (macOS dmg)
+    # Waits for the rig so her model can ship inside the app; builds without it if rigging failed.
+    needs: rig
+    if: always()
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,15 +38,46 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Get her model from the rig job
+        if: needs.rig.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: model
+          path: dl-model
+      - name: Bundle the model (runtime files only)
+        if: needs.rig.result == 'success'
+        run: |
+          mkdir -p resources/models/claude-chan
+          unzip -q dl-model/out/model/claude-chan-model.zip -d resources/models/claude-chan
+          # The Cubism Editor project and PSD2Live notes aren't needed at runtime.
+          rm -f resources/models/claude-chan/*.cmo3 resources/models/claude-chan/*.can3 resources/models/claude-chan/*.psd2live.json
+          ls -la resources/models/claude-chan
+      # The official Live2D Cubism Core for Web, from Live2D's own server. It is the Core's
+      # "Redistributable Code" (Live2D Proprietary Software License); see the release notes.
+      - name: Bundle the Live2D Cubism Core
+        run: |
+          curl -fsSL https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js -o resources/cubism/live2dcubismcore.min.js
+          head -c 300 resources/cubism/live2dcubismcore.min.js | grep -q "Live2D Cubism Core"
+          head -n 3 resources/cubism/live2dcubismcore.min.js
+          shasum -a 256 resources/cubism/live2dcubismcore.min.js | tee core-sha256.txt
       - run: npm run build
-      # Unsigned: no Apple Developer certificate. macOS asks once (right-click → Open).
-      - run: npx electron-builder --mac dmg --arm64 --x64 --publish never
+      # No Apple Developer ID, so the app is ad-hoc signed: macOS no longer calls it
+      # "damaged", but still asks once (System Settings → Privacy & Security → Open Anyway).
+      - run: npx electron-builder --mac dmg --arm64 --x64 --publish never -c.mac.identity=-
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Check the signature
+        run: |
+          for app in release/mac*/"Claude Shojo.app"; do
+            codesign --verify --deep --strict "$app"
+            codesign -dv "$app" 2>&1 | grep -E "Signature|Identifier|flags"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: app-mac
-          path: release/*.dmg
+          path: |
+            release/*.dmg
+            core-sha256.txt
           if-no-files-found: error
 
   rig:
@@ -150,22 +184,23 @@ jobs:
           RIG_RESULT: ${{ needs.rig.result }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="build-$GITHUB_RUN_NUMBER"; fi
-          files=(dl/app-mac/*.dmg)
+          files=(dl/app-mac/release/*.dmg)
           {
             echo "Built by GitHub Actions from commit $GITHUB_SHA."
             echo
             echo "## App"
-            echo "- Download the \`arm64\` dmg for Apple Silicon Macs (M1 or later), \`x64\` for Intel Macs."
-            echo "- Not code-signed: the first time, right-click the app and choose **Open**."
-            echo "- The Live2D Cubism Core is not included (its licence doesn't allow it). Add \`live2dcubismcore.min.js\` in Settings → Cubism Core."
+            echo "- Download \`Claude.Shojo-*-arm64.dmg\` for Apple Silicon Macs (M1 or later), the one without \`arm64\` for Intel Macs."
+            echo "- Ad-hoc signed, not notarized (no Apple Developer ID). The first time macOS blocks it: **System Settings → Privacy & Security → Open Anyway**."
+            echo "- Includes the Live2D Cubism Core for Web (\`$(cut -c1-16 dl/app-mac/core-sha256.txt 2>/dev/null)…\`), redistributed under the Live2D Proprietary Software License; the Cubism SDK Release License applies only to businesses above Live2D's revenue threshold."
             echo
             echo "## Model"
           } > notes.md
           if [ "$RIG_RESULT" = success ] && [ -f dl/model/out/model/claude-chan-model.zip ]; then
             files+=(dl/model/out/model/claude-chan-model.zip)
             {
-              echo "- \`claude-chan-model.zip\`: auto-rigged by PSD2Live (commit ${PSD2LIVE_COMMIT:0:7}) from the layered PSD assembled from your drawings. $(cat dl/model/out/model/moc3-version.txt 2>/dev/null)."
-              echo "- **Untested in the app.** Unzip it, then pick the \`.model3.json\` in Settings. A moc3 of version 5 or higher needs a Cubism 5 Core."
+              echo "- Claude-chan is built into the app and selected automatically."
+              echo "- \`claude-chan-model.zip\`: the same model on its own, auto-rigged by PSD2Live (commit ${PSD2LIVE_COMMIT:0:7}) from the layered PSD assembled from your drawings. $(cat dl/model/out/model/moc3-version.txt 2>/dev/null)."
+              echo "- A moc3 of version 5 or higher needs a Cubism 5 Core (included)."
             } >> notes.md
             for f in dl/model/out/model/preview/*.gif; do [ -f "$f" ] && files+=("$f"); done
           else

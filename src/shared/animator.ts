@@ -64,6 +64,20 @@ export interface AnimatorInput {
   mouth: MouthShape | null
   /** 0..1.5 scales idle motion amplitude. */
   intensity: number
+  /** Music playing on the computer: beat position (0 = on the beat) and confidence 0..1. */
+  music?: { phase: number; strength: number } | null
+}
+
+/** How much she dances in each state (busy states keep their focus). */
+const DANCE_BY_STATE: Record<AvatarState, number> = {
+  idle: 1,
+  listening: 1,
+  speaking: 0.6,
+  success: 1,
+  thinking: 0.35,
+  working: 0.35,
+  waitingApproval: 0,
+  error: 0
 }
 
 export interface AnimatorOutput {
@@ -331,6 +345,8 @@ export class AvatarAnimator {
   private nextYawnAt = 30
   private prevState: AvatarState | null = null
   private bounceT = 99
+  private beatCount = 0
+  private lastBeatPhase = 0
 
   constructor(seed = Date.now()) {
     this.rand = mulberry32(seed)
@@ -454,13 +470,23 @@ export class AvatarAnimator {
     const eyeOpen = clamp(eyeOpenSmoothed * blinkMul, 0, 1.2)
     const eyeSmile = sm('eyeSmile', smileEyes, 0.2)
 
+    // --- Dancing: nod on every beat, sway side to side every two beats. Added after the
+    // head springs so the beat stays crisp; only the strength is smoothed.
+    const m = input.music
+    if (m && m.phase < this.lastBeatPhase - 0.5) this.beatCount++
+    this.lastBeatPhase = m?.phase ?? 0
+    const dance = sm('dance', m ? clamp(m.strength, 0, 1) * DANCE_BY_STATE[state] * Math.min(1, k + 0.2) : 0, 0.6)
+    const beatPhase = m?.phase ?? 0
+    const nod = dance * (0.5 + 0.5 * Math.cos(2 * Math.PI * beatPhase)) ** 2
+    const swing = dance * Math.sin(Math.PI * ((this.beatCount % 2) + beatPhase))
+
     const params: ParamFrame = {
-      angleX: clamp(sm('angleX', angleX, headTime), -30, 30),
-      angleY: clamp(sm('angleY', angleY, headTime), -30, 30),
-      angleZ: clamp(sm('angleZ', angleZ, headTime), -30, 30),
-      bodyAngleX: clamp(sm('bodyX', angleX * 0.3 + this.noise.body.at(t) * 2 * amp, 0.6), -10, 10),
-      bodyAngleY: clamp(sm('bodyY', pose.body + angleY * 0.2, 0.6), -10, 10),
-      bodyAngleZ: clamp(sm('bodyZ', angleZ * 0.35, 0.6), -10, 10),
+      angleX: clamp(sm('angleX', angleX, headTime) + swing * 4, -30, 30),
+      angleY: clamp(sm('angleY', angleY, headTime) - nod * 7, -30, 30),
+      angleZ: clamp(sm('angleZ', angleZ, headTime) + swing * 8, -30, 30),
+      bodyAngleX: clamp(sm('bodyX', angleX * 0.3 + this.noise.body.at(t) * 2 * amp, 0.6) + swing * 2, -10, 10),
+      bodyAngleY: clamp(sm('bodyY', pose.body + angleY * 0.2, 0.6) - nod * 2.5, -10, 10),
+      bodyAngleZ: clamp(sm('bodyZ', angleZ * 0.35, 0.6) + swing * 5, -10, 10),
       breath,
       eyeLOpen: eyeOpen,
       eyeROpen: eyeOpen,

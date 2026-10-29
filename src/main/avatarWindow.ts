@@ -2,6 +2,7 @@ import { BrowserWindow, screen, type Rectangle } from 'electron'
 import { join } from 'node:path'
 import type { CursorUpdate, EventMap } from '@shared/ipc'
 import type { Settings } from '@shared/settings'
+import { snapToCorner } from '@shared/snap'
 
 export const BASE_WIDTH = 340
 export const BASE_HEIGHT = 520
@@ -19,6 +20,9 @@ export function clampToWorkArea(b: Rectangle, work: Rectangle, margin = 60): Rec
   const y = Math.min(Math.max(b.y, work.y), work.y + work.height - margin)
   return { ...b, x: Math.round(x), y: Math.round(y) }
 }
+
+/** macOS: float above full-screen apps too (needs the screen-saver level plus all Spaces). */
+const TOP_LEVEL = process.platform === 'darwin' ? 'screen-saver' : 'floating'
 
 export interface AvatarWindowDeps {
   preloadPath: string
@@ -42,6 +46,7 @@ export class AvatarWindow {
   private cursorTimer: NodeJS.Timeout | null = null
   private dragTimer: NodeJS.Timeout | null = null
   private dragOffset = { x: 0, y: 0 }
+  private snapTimer: NodeJS.Timeout | null = null
   private hit = false
   private ignoring: boolean | null = null
   private lastCursor = ''
@@ -78,8 +83,10 @@ export class AvatarWindow {
       }
     })
     this.win = win
-    win.setAlwaysOnTop(s.alwaysOnTop, 'floating')
-    win.setVisibleOnAllWorkspaces?.(true, { visibleOnFullScreen: true })
+    win.setAlwaysOnTop(s.alwaysOnTop, TOP_LEVEL)
+    // Stay on every desktop/Space, including over full-screen apps. skipTransformProcessType
+    // keeps the app's normal Dock/menu behaviour on macOS.
+    win.setVisibleOnAllWorkspaces?.(s.alwaysOnTop, { visibleOnFullScreen: true, skipTransformProcessType: true })
     win.on('closed', () => {
       this.stopTimers()
       this.win = null
@@ -125,7 +132,10 @@ export class AvatarWindow {
       const nb = { x: Math.round(b.x + (b.width - width) / 2), y: b.y + b.height - height, width, height }
       win.setBounds(clampToWorkArea(nb, screen.getDisplayMatching(nb).workArea))
     }
-    if (win.isAlwaysOnTop() !== s.alwaysOnTop) win.setAlwaysOnTop(s.alwaysOnTop, 'floating')
+    if (win.isAlwaysOnTop() !== s.alwaysOnTop) {
+      win.setAlwaysOnTop(s.alwaysOnTop, TOP_LEVEL)
+      win.setVisibleOnAllWorkspaces?.(s.alwaysOnTop, { visibleOnFullScreen: true, skipTransformProcessType: true })
+    }
     if (NATIVE_OPACITY) win.setOpacity(s.opacity)
     this.updateMouseIgnore(s.interaction)
     if (s.visible && !win.isVisible()) win.showInactive()
@@ -193,11 +203,48 @@ export class AvatarWindow {
     const win = this.win
     if (win && !win.isDestroyed()) {
       const b = win.getBounds()
-      const clamped = clampToWorkArea(b, screen.getDisplayMatching(b).workArea)
-      if (clamped.x !== b.x || clamped.y !== b.y) win.setBounds(clamped)
-      this.persistPosition()
+      const work = screen.getDisplayMatching(b).workArea
+      const corner = this.deps.getSettings().avatar.snapToCorners ? snapToCorner(b, work) : null
+      if (corner) this.glideTo(corner)
+      else {
+        const clamped = clampToWorkArea(b, work)
+        if (clamped.x !== b.x || clamped.y !== b.y) win.setBounds(clamped)
+        this.persistPosition()
+      }
     }
     this.updateMouseIgnore(this.deps.getSettings().avatar.interaction)
+  }
+
+  /** Slide into place over ~180 ms (ease-out), then save the position. */
+  private glideTo(target: Rectangle): void {
+    const win = this.win
+    if (!win) return
+    if (this.snapTimer) clearInterval(this.snapTimer)
+    const from = win.getBounds()
+    const started = Date.now()
+    this.snapTimer = setInterval(() => {
+      if (!this.win || this.win.isDestroyed() || this.dragTimer) {
+        if (this.snapTimer) clearInterval(this.snapTimer)
+        this.snapTimer = null
+        return
+      }
+      const p = Math.min(1, (Date.now() - started) / 180)
+      const e = 1 - (1 - p) ** 3
+      this.win.setBounds({ ...target, x: Math.round(from.x + (target.x - from.x) * e), y: Math.round(from.y + (target.y - from.y) * e) })
+      if (p >= 1) {
+        if (this.snapTimer) clearInterval(this.snapTimer)
+        this.snapTimer = null
+        this.persistPosition()
+      }
+    }, 16)
+  }
+
+  /** Take keyboard focus (for typing a message into her bubble). */
+  focus(): void {
+    const win = this.win
+    if (!win || win.isDestroyed()) return
+    if (!win.isVisible()) win.showInactive()
+    win.focus()
   }
 
   resetPosition(): void {
@@ -211,8 +258,10 @@ export class AvatarWindow {
   private stopTimers(): void {
     if (this.cursorTimer) clearInterval(this.cursorTimer)
     if (this.dragTimer) clearInterval(this.dragTimer)
+    if (this.snapTimer) clearInterval(this.snapTimer)
     this.cursorTimer = null
     this.dragTimer = null
+    this.snapTimer = null
   }
 
   destroy(): void {

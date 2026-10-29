@@ -4,11 +4,13 @@ import type { AppInfo, CursorUpdate, InstalledModel } from '@shared/ipc'
 import { modelConfigFor, type Settings } from '@shared/settings'
 import type { AvatarSnapshot } from '@shared/stateMachine'
 import type { ExpressionName } from '@shared/live2dParams'
+import { EMOTE_FALLBACK, emoteFor, type EmoteKey } from '@shared/emotes'
 import { Icon } from '../common/icons'
 import { Live2DRenderer } from './renderers/live2d'
 import { PlaceholderRenderer } from './renderers/placeholder'
 import type { AvatarRenderer, RendererInfo } from './renderers/types'
 import { SpeechController } from './speech'
+import { MusicListener } from './music'
 
 const api = window.shojo
 
@@ -34,6 +36,9 @@ export function AvatarApp(): ReactElement {
   const hitRef = useRef(false)
   const previewRef = useRef<{ name: ExpressionName; until: number } | null>(null)
   const replyRef = useRef<{ id: string; text: string } | null>(null)
+  const musicRef = useRef(new MusicListener())
+  const dancingRef = useRef(false)
+  const composeRef = useRef<HTMLTextAreaElement>(null)
 
   const [settings, setSettings] = useState<Settings | null>(null)
   const [snapshot, setSnapshot] = useState<AvatarSnapshot | null>(null)
@@ -45,6 +50,11 @@ export function AvatarApp(): ReactElement {
   const [bubble, setBubble] = useState<Bubble | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const [mouthSource, setMouthSource] = useState<string | null>(null)
+  const [composing, setComposing] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [emotes, setEmotes] = useState<Record<EmoteKey, string[]> | null>(null)
+  const [emoteTick, setEmoteTick] = useState(0)
+  const [dancing, setDancing] = useState(false)
 
   // ---- bootstrap & subscriptions -------------------------------------------
   useEffect(() => {
@@ -57,6 +67,7 @@ export function AvatarApp(): ReactElement {
       setSnapshot(s)
     })
     void api.invoke('app:info').then(setAppInfo)
+    void api.invoke('emotes:list').then(setEmotes)
     const offs = [
       api.on('settings:changed', (s) => {
         settingsRef.current = s
@@ -69,8 +80,10 @@ export function AvatarApp(): ReactElement {
         if (!prev || prev.state !== s.state || prev.flash !== s.flash) rendererRef.current?.onStateChange?.(s.state, s.flash)
       }),
       api.on('cursor:update', onCursor),
+      api.on('emotes:changed', setEmotes),
       api.on('avatar:command', (cmd) => {
         if (cmd.type === 'reloadModel') setReloadToken((n) => n + 1)
+        if (cmd.type === 'compose') setComposing(true)
         if (cmd.type === 'playAudio') void speechRef.current.playAudio(cmd.url)
         if (cmd.type === 'speakText') {
           const ok = speechRef.current.speak(cmd.text, settingsRef.current?.integrations.anthropic.voiceName ?? null)
@@ -131,6 +144,20 @@ export function AvatarApp(): ReactElement {
       if (err) setBubble({ text: err, kind: 'error', until: Date.now() + 6000 })
     })
   }, [micWanted])
+
+  // ---- dance to music ------------------------------------------------------------
+  const danceWanted = settings?.avatar.danceToMusic ?? false
+  useEffect(() => {
+    const music = musicRef.current
+    if (!danceWanted) {
+      music.stop()
+      return
+    }
+    void music.start().then((err) => {
+      if (err) setBubble({ text: err, kind: 'error', until: Date.now() + 9000 })
+    })
+    return () => music.stop()
+  }, [danceWanted])
 
   // ---- renderer selection ----------------------------------------------------
   const rendererPref = settings?.avatar.renderer
@@ -221,6 +248,11 @@ export function AvatarApp(): ReactElement {
       }
       const g = gazeRef.current
       const gaze = s.avatar.eyeTracking && g && now - g.at < 6000 ? { x: g.x, y: g.y } : null
+      const beat = musicRef.current.running ? musicRef.current.sample(dt) : null
+      if (!!beat?.active !== dancingRef.current) {
+        dancingRef.current = !!beat?.active
+        setDancing(dancingRef.current)
+      }
       const out = animatorRef.current.update(dt, {
         state: snap.state,
         sleepy: snap.sleepy,
@@ -228,7 +260,8 @@ export function AvatarApp(): ReactElement {
         stateAge: (Date.now() - snap.since) / 1000,
         gaze,
         mouth,
-        intensity: s.avatar.motionIntensity
+        intensity: s.avatar.motionIntensity,
+        music: beat ? { phase: beat.phase, strength: beat.strength } : null
       })
       const p = previewRef.current
       if (p && now < p.until) out.expression = p.name
@@ -302,13 +335,27 @@ export function AvatarApp(): ReactElement {
     else void api.invoke('state:dispatch', { type: 'poke', source: 'manual' })
   }, [])
 
+  // ---- thought bubble (emotes) ----------------------------------------------------
+  const emoteKey = snapshot && settings?.avatar.showThoughtBubble ? emoteFor(snapshot, dancing) : null
+  const emoteImages = emoteKey ? (emotes?.[emoteKey] ?? []) : []
+  const emoteChoices = emoteKey ? (emoteImages.length ? emoteImages : EMOTE_FALLBACK[emoteKey]) : []
+  useEffect(() => {
+    if (emoteChoices.length < 2) return
+    const t = window.setInterval(() => setEmoteTick((n) => n + 1), 1800)
+    return () => window.clearInterval(t)
+  }, [emoteKey, emoteChoices.length])
+  const emote = emoteChoices.length ? emoteChoices[emoteTick % emoteChoices.length] : null
+
   // ---- speech bubble --------------------------------------------------------------
   useEffect(() => {
     if (!snapshot || !settings) return
     const show = settings.avatar.showSpeechBubble
+    const thoughts = settings.avatar.showThoughtBubble
     setBubble((b) => {
       if (b && (b.kind === 'reply' || b.kind === 'error') && (b.until === null || b.until > Date.now())) return b
       if (!show) return null
+      // The thought bubble already shows these.
+      if (thoughts && emoteFor(snapshot) && snapshot.state !== 'error') return null
       switch (snapshot.state) {
         case 'thinking':
         case 'working':
@@ -330,6 +377,22 @@ export function AvatarApp(): ReactElement {
     const t = window.setTimeout(() => setBubble((b) => (b === bubble ? null : b)), Math.max(0, bubble.until - Date.now()))
     return () => window.clearTimeout(t)
   }, [bubble])
+
+  // ---- typing a message into her bubble -------------------------------------------
+  useEffect(() => {
+    if (!composing) return
+    void api.invoke('avatar:focus')
+    const t = window.setTimeout(() => composeRef.current?.focus(), 30)
+    return () => window.clearTimeout(t)
+  }, [composing])
+  const sendDraft = (): void => {
+    const text = draft.trim()
+    if (!text) return
+    setDraft('')
+    setComposing(false)
+    setBubble({ text: '…', kind: 'status', until: null })
+    void api.invoke('chat:send', text)
+  }
 
   // ---- debug hooks for automated tests --------------------------------------------
   useEffect(() => {
@@ -358,14 +421,47 @@ export function AvatarApp(): ReactElement {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onDoubleClick={() => void api.invoke('avatar:openPanel', 'chat')}
+      onDoubleClick={() => setComposing(true)}
       onContextMenu={(e) => {
         e.preventDefault()
         void api.invoke('avatar:contextMenu')
       }}
     >
-      {bubble && s?.showSpeechBubble !== false && (
-        <div className={`bubble bubble-${bubble.kind}`} data-interactive>
+      {composing && (
+        <form
+          className="bubble bubble-compose"
+          data-interactive
+          onSubmit={(e) => {
+            e.preventDefault()
+            sendDraft()
+          }}
+        >
+          <textarea
+            ref={composeRef}
+            value={draft}
+            rows={2}
+            placeholder="Ask Claude…"
+            aria-label="Message to Claude"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                sendDraft()
+              }
+              if (e.key === 'Escape') setComposing(false)
+            }}
+            onBlur={() => {
+              if (!draft.trim()) setComposing(false)
+            }}
+          />
+          <button type="submit" disabled={!draft.trim()} title="Send (Enter)">
+            ➤
+          </button>
+        </form>
+      )}
+
+      {!composing && bubble && s?.showSpeechBubble !== false && (
+        <div className={`bubble bubble-${bubble.kind}`} data-interactive onClick={() => bubble.kind === 'reply' && setComposing(true)}>
           <div className="bubble-text">{bubble.text.length > 280 ? `…${bubble.text.slice(-280)}` : bubble.text}</div>
           {mouthSource && (
             <div className="bubble-meta" title="How the mouth is being animated">
@@ -373,6 +469,22 @@ export function AvatarApp(): ReactElement {
             </div>
           )}
         </div>
+      )}
+
+      {!composing && !(bubble && (bubble.kind === 'reply' || bubble.kind === 'error')) && emote && (
+        <div className="thought" data-emote={emoteKey ?? ''} title={snapshot?.label}>
+          <div className="thought-cloud">
+            {emote.startsWith('shojo://') ? <img src={emote} alt="" draggable={false} /> : <span className="thought-emoji">{emote}</span>}
+          </div>
+          <span className="thought-dot thought-dot-1" />
+          <span className="thought-dot thought-dot-2" />
+        </div>
+      )}
+
+      {!composing && load.phase === 'ready' && (
+        <button className="chat-bubble-button" data-interactive title="Talk to Claude (double-click her, or Ctrl+Alt+Shift+K)" onClick={() => setComposing(true)}>
+          <Icon name="chat" size={16} />
+        </button>
       )}
 
       <div className="stage" ref={stageRef} />

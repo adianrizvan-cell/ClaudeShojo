@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -139,5 +139,24 @@ describe('ModelLibrary', () => {
     expect(lib.resolveProtocolPath('core', '/live2dcubismcore.min.js')).toContain('vendor')
     expect(lib.resolveProtocolPath('core', '/other.js')).toBeNull()
     expect(lib.removeImportedCore().available).toBe(false)
+  })
+})
+
+describe('bundled model', () => {
+  it('installs once, updates when the shipped files change, keeps a fixed id', () => {
+    const root = mkdtempSync(join(tmpdir(), 'shojo-bundled-'))
+    const src = join(root, 'resources')
+    mkdirSync(src)
+    const entry = writeModel(src)
+    const lib = new ModelLibrary({ modelsDir: join(root, 'models'), vendorDir: join(root, 'vendor') })
+    const first = lib.syncBundledModel(entry, 'claude-chan', 'Claude-chan')
+    expect(first).toMatchObject({ firstInstall: true, model: { id: 'claude-chan', name: 'Claude-chan' } })
+    expect(lib.syncBundledModel(entry, 'claude-chan', 'Claude-chan').firstInstall).toBe(false)
+    // a new release ships a bigger texture: re-copied in place, same id, not "first install"
+    writeFileSync(join(src, 'Claude.4096/texture_00.png'), 'new texture data')
+    const again = lib.syncBundledModel(entry, 'claude-chan', 'Claude-chan')
+    expect(again.firstInstall).toBe(false)
+    expect(lib.list().map((m) => m.id)).toEqual(['claude-chan'])
+    expect(readFileSync(join(root, 'models/claude-chan/Claude.4096/texture_00.png'), 'utf8')).toBe('new texture data')
   })
 })

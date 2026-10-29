@@ -1,4 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync, copyFileSync, openSync, readSync, closeSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { basename, dirname, join, relative } from 'node:path'
 import { validateModel3Json } from '@shared/model3'
 import type { CubismCoreStatus, InstalledModel } from '@shared/ipc'
@@ -92,7 +93,7 @@ export class ModelLibrary {
    * Only referenced files are copied (not the whole folder), which keeps the
    * library small and avoids copying unrelated content next to the model.
    */
-  importModel(model3Path: string): InstalledModel {
+  importModel(model3Path: string, opts: { id?: string; name?: string } = {}): InstalledModel {
     if (!/\.model3\.json$/i.test(model3Path)) {
       throw new Error('Choose a Cubism ".model3.json" file (exported from Live2D Cubism Editor via "Export For Runtime").')
     }
@@ -117,9 +118,10 @@ export class ModelLibrary {
     if (total > MAX_MODEL_BYTES) throw new Error('Model is larger than 512 MB.')
 
     const existing = this.list()
-    const base = slugify(basename(model3Path))
+    const base = opts.id ? slugify(opts.id) : slugify(basename(model3Path))
     let id = base
-    for (let i = 2; existing.some((m) => m.id === id) || existsSync(join(this.opts.modelsDir, id)); i++) id = `${base}-${i}`
+    if (opts.id) this.remove(id)
+    else for (let i = 2; existing.some((m) => m.id === id) || existsSync(join(this.opts.modelsDir, id)); i++) id = `${base}-${i}`
     const destDir = join(this.opts.modelsDir, id)
     mkdirSync(destDir, { recursive: true })
     try {
@@ -134,7 +136,7 @@ export class ModelLibrary {
       }
       const model: InstalledModel = {
         id,
-        name: entry.replace(/\.model3\.json$/i, ''),
+        name: opts.name ?? entry.replace(/\.model3\.json$/i, ''),
         entry,
         importedAt: new Date().toISOString(),
         summary: {
@@ -145,12 +147,34 @@ export class ModelLibrary {
           warnings: summary.warnings
         }
       }
-      this.save([...existing, model])
+      this.save([...this.list().filter((m) => m.id !== id), model])
       return model
     } catch (e) {
       rmSync(destDir, { recursive: true, force: true })
       throw e
     }
+  }
+
+  /**
+   * Install (or update) a model shipped inside the app. Returns it and whether this is
+   * the first time it was installed. Re-copies only when the shipped files changed.
+   */
+  syncBundledModel(model3Path: string, id: string, name: string): { model: InstalledModel; firstInstall: boolean } {
+    const version = createHash('sha256')
+    version.update(readFileSync(model3Path))
+    const summary = validateModel3Json(JSON.parse(readFileSync(model3Path, 'utf8')))
+    for (const f of summary.files) {
+      const p = resolveInside(dirname(model3Path), f)
+      if (p && existsSync(p)) version.update(`${f}:${statSync(p).size}`)
+    }
+    const v = version.digest('hex')
+    const marker = (dir: string): string => join(dir, '.bundled-version')
+    const current = this.get(id)
+    const dir = this.modelDir(id)
+    if (current && dir && existsSync(marker(dir)) && readFileSync(marker(dir), 'utf8') === v) return { model: current, firstInstall: false }
+    const model = this.importModel(model3Path, { id, name })
+    writeFileSync(marker(this.modelDir(id)!), v)
+    return { model, firstInstall: !current }
   }
 
   remove(id: string): InstalledModel[] {
