@@ -97,7 +97,8 @@ describe('findOnPath', () => {
   it('finds executables honouring PATHEXT on Windows', () => {
     const dir = mkdtempSync(join(tmpdir(), 'shojo-path-'))
     writeFileSync(join(dir, 'node.EXE'), '')
-    expect(findOnPath('node', { PATH: dir, PATHEXT: '.EXE;.CMD' }, 'win32')).toBe(join(dir, 'node.EXE'))
+    // case-insensitive filesystems (Windows, macOS) report either spelling of the extension
+    expect(findOnPath('node', { PATH: dir, PATHEXT: '.EXE;.CMD' }, 'win32')?.toLowerCase()).toBe(join(dir, 'node.EXE').toLowerCase())
     writeFileSync(join(dir, 'tool'), '')
     chmodSync(join(dir, 'tool'), 0o755)
     expect(findOnPath('tool', { PATH: dir }, 'linux')).toBe(join(dir, 'tool'))
