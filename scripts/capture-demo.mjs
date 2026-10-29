@@ -185,8 +185,8 @@ const list = recorded
   .map((f, i) => `file '${f.file}'\nduration ${(((recorded[i + 1]?.t ?? f.t + 100) - f.t) / 1000).toFixed(3)}`)
   .join('\n')
 writeFileSync(join(frames, 'list.txt'), `${list}\nfile '${recorded.at(-1).file}'\n`)
-const ff = (...a) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...a], { stdio: 'inherit' })
-ff('-f', 'concat', '-safe', '0', '-i', join(frames, 'list.txt'), '-vf', 'fps=12,scale=300:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '60', '-compression_level', '6', '-loop', '0', '-pix_fmt', 'yuva420p', join(out, 'demo.webp'))
+const ff = (...a) => execFileSync('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', ...a], { stdio: 'inherit' })
+ff('-f', 'concat', '-safe', '0', '-i', join(frames, 'list.txt'), '-vf', 'fps=12,scale=300:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '60', '-compression_level', '4', '-loop', '0', '-pix_fmt', 'yuva420p', join(out, 'demo.webp'))
 ff(
   '-f', 'concat', '-safe', '0', '-i', join(frames, 'list.txt'),
   '-filter_complex', 'color=c=0xf6f2ec:s=510x780:r=24[bg];[0:v]fps=24,scale=510:780[fg];[bg][fg]overlay=shortest=1,format=yuv420p',
