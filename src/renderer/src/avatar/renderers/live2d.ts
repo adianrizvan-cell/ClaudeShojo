@@ -1,5 +1,6 @@
 import type { AnimatorOutput } from '@shared/animator'
 import { autoMapExpressions, cubismIdFor, LOGICAL_PARAMS, type ExpressionName, type LogicalParam } from '@shared/live2dParams'
+import { patchRenderOrders } from '@shared/renderOrders'
 import type { ModelConfig } from '@shared/settings'
 import type { AvatarState } from '@shared/stateMachine'
 import type { AvatarRenderer, RendererInfo } from './types'
@@ -142,6 +143,11 @@ export class Live2DRenderer implements AvatarRenderer {
     this.app!.stage.addChild(model)
 
     const internal = model.internalModel
+    // Newer Cubism Cores may not expose drawables.renderOrders, which the bundled framework
+    // needs to draw anything.
+    if (patchRenderOrders(internal.coreModel as unknown as Parameters<typeof patchRenderOrders>[0])) {
+      console.info('[live2d] this Cubism Core has no drawables.renderOrders; using a compatible draw order')
+    }
     // The app's animator owns blinking, breathing and gaze.
     internal.eyeBlink = undefined
     internal.breath = undefined
