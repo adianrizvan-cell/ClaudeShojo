@@ -1,6 +1,7 @@
 import type { AnimatorOutput } from '@shared/animator'
 import type { ModelConfig } from '@shared/settings'
 import type { AvatarState } from '@shared/stateMachine'
+import type { Skin } from '@shared/skins'
 
 export interface RendererInfo {
   kind: 'live2d' | 'placeholder'
@@ -24,6 +25,8 @@ export interface AvatarRenderer {
   headAnchor(): { x: number; y: number }
   resize(width: number, height: number): void
   updateConfig?(config: ModelConfig): void
+  /** Accessories drawn with the model (Live2D only). */
+  setSkin?(skin: Skin, baseUrl: string, anchors?: { hornLeft: string; hornRight: string; neck: string }): void
   /** Debug hook used by tests: current value of a Cubism parameter, if any. */
   readParam?(id: string): number | undefined
   destroy(): void

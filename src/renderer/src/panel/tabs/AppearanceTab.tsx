@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import type { AppInfo } from '@shared/ipc'
+import { SKINS } from '@shared/skins'
 import { useSettings } from '../../common/hooks'
 import { Notice, Row, Section, Select, Slider, Toggle } from '../ui'
 
@@ -23,6 +24,9 @@ export function AppearanceTab({ appInfo }: { appInfo: AppInfo | null }): ReactEl
         </Row>
         <Row label="Always on top" hint="Also keeps her on every desktop and over full-screen apps.">
           <Toggle checked={a.alwaysOnTop} onChange={(alwaysOnTop) => void update({ avatar: { alwaysOnTop } })} label="Always on top" />
+        </Row>
+        <Row label="Skin" hint="Accessories on her Live2D model. They follow her head and body as she moves; the propeller spins faster while Claude works.">
+          <Select value={a.skin} onChange={(skin) => void update({ avatar: { skin } })} options={SKINS.map((k) => ({ value: k.id, label: k.name }))} />
         </Row>
         <Row label="Snap to corners" hint="Drop her near a corner of the screen and she slides into it.">
           <Toggle checked={a.snapToCorners} onChange={(snapToCorners) => void update({ avatar: { snapToCorners } })} label="Snap to corners" />

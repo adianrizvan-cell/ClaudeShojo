@@ -17,7 +17,7 @@ import { HookInstaller, findOnPath, type HookRuntime } from './hookInstaller'
 import { buildAvatarMenu, createTray, refreshTray, type MenuActions } from './menus'
 import { ModelLibrary } from './modelLibrary'
 import { EmoteLibrary } from './emotes'
-import { claudeUserSettingsPath, shojoHome } from './paths'
+import { claudeUserSettingsPath, resolveInside, shojoHome } from './paths'
 import { SecretStore } from './secrets'
 import { SettingsStore } from './settingsStore'
 
@@ -510,7 +510,9 @@ function registerProtocol(): void {
         ? audioFiles.get(u.pathname.replace(/^\//, '')) ?? null
         : u.host === 'emotes'
           ? emotes.resolve(u.pathname)
-          : library.resolveProtocolPath(u.host, u.pathname)
+          : u.host === 'skins'
+            ? resolveInside(join(resourcesDir, 'skins'), u.pathname.replace(/^\/+/, ''))
+            : library.resolveProtocolPath(u.host, u.pathname)
     if (!file) return new Response('Not found', { status: 404 })
     const res = await net.fetch(pathToFileURL(file).toString())
     const headers = new Headers(res.headers)

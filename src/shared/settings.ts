@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AVATAR_STATES } from './stateMachine'
 import { EXPRESSION_NAMES } from './live2dParams'
+import { SKIN_IDS } from './skins'
 
 export const DEFAULT_BRIDGE_PORT = 47615
 
@@ -57,7 +58,9 @@ export const SettingsSchema = z.object({
       /** Show a thought bubble with emotes while Claude Code works. */
       showThoughtBubble: bool(true),
       /** Bob and sway to music playing on the computer (captures system audio locally). */
-      danceToMusic: bool(false)
+      danceToMusic: bool(false),
+      /** Accessories drawn on her model (see shared/skins.ts). */
+      skin: z.enum(SKIN_IDS).catch('default').default('default')
     })
     .prefault({}),
   behavior: z

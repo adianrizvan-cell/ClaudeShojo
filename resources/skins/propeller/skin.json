@@ -1,0 +1,20 @@
+{
+  "cap": {
+    "file": "cap.png",
+    "size": [
+      600,
+      634
+    ]
+  },
+  "propeller": {
+    "file": "propeller.png",
+    "pivotX": 0.5206
+  },
+  "lollipop": {
+    "file": "lollipop.png",
+    "size": [
+      212,
+      360
+    ]
+  }
+}

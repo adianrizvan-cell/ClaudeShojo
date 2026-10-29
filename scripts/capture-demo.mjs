@@ -173,6 +173,23 @@ await sleep(1200)
 await still('sleepy')
 await sleep(1500)
 
+// The "Propeller cap & lollipop" skin.
+await app.evaluate(() => {
+  const s = globalThis.__shojo
+  s.machine.configure({ sleepyAfterMs: 10 * 60_000 })
+  s.machine.dispatch({ type: 'reset', source: 'manual' })
+  s.store.update({ avatar: { skin: 'propeller' } })
+})
+await sleep(2500)
+await still('skin-idle')
+await machine({ type: 'tool.start', source: 'claude-code', sessionId: 'skin', tool: 'Edit', detail: 'App.tsx' })
+await waitFor('.thought[data-emote="editing"]')
+await sleep(800)
+await still('skin-working')
+await sleep(2500)
+await machine({ type: 'reset', source: 'manual' })
+await sleep(1000)
+
 const recorded = await app.evaluate(async () => {
   globalThis.__rec.stop = true
   await globalThis.__rec.done

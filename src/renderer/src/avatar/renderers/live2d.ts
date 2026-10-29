@@ -1,6 +1,7 @@
 import type { AnimatorOutput } from '@shared/animator'
 import { autoMapExpressions, cubismIdFor, LOGICAL_PARAMS, type ExpressionName, type LogicalParam } from '@shared/live2dParams'
 import { patchRenderOrders } from '@shared/renderOrders'
+import { ANCHOR_MESHES, centroid, headFrame, place, spinRate, type Accessory, type Skin } from '@shared/skins'
 import type { ModelConfig } from '@shared/settings'
 import type { AvatarState } from '@shared/stateMachine'
 import type { AvatarRenderer, RendererInfo } from './types'
@@ -15,6 +16,10 @@ interface CoreModel {
 }
 interface InternalModel {
   coreModel: CoreModel
+  /** Drawable vertices in the model's pixel space. */
+  getDrawableVertices(idOrIndex: string | number): Float32Array
+  getDrawableIndex(id: string): number
+  localTransform: { apply(p: { x: number; y: number }, out?: { x: number; y: number }): { x: number; y: number } }
   eyeBlink?: unknown
   breath?: unknown
   motionManager: {
@@ -36,6 +41,27 @@ interface Live2DModelLike {
   expression(id: string | number): Promise<boolean>
   motion(group: string, index?: number, priority?: number): Promise<boolean>
   destroy(opts?: unknown): void
+  toGlobal(p: { x: number; y: number }): { x: number; y: number }
+}
+
+/* The few PIXI pieces the skin layer uses. */
+interface SpriteLike {
+  anchor: { set(x: number, y?: number): void }
+  position: { set(x: number, y: number): void }
+  scale: { set(x: number, y?: number): void }
+  rotation: number
+  visible: boolean
+  texture: { width: number; baseTexture: { valid: boolean } }
+  destroy(): void
+}
+interface ContainerLike {
+  addChild(c: unknown): void
+  removeChildren(): unknown[]
+  destroy(o?: unknown): void
+}
+interface PixiLike {
+  Container: new () => ContainerLike
+  Sprite: { from(url: string): SpriteLike }
 }
 
 declare global {
@@ -92,6 +118,13 @@ export class Live2DRenderer implements AvatarRenderer {
   private motionPlaying = false
   private config: ModelConfig
   private readonly pixel = new Uint8Array(4)
+  private pixi: PixiLike | null = null
+  private skinLayer: ContainerLike | null = null
+  private skinSprites: Array<{ acc: Accessory; sprite: SpriteLike }> = []
+  private skinTime = 0
+  private spinPhase = 0
+  private state: AvatarState = 'idle'
+  private anchors = ANCHOR_MESHES
 
   private constructor(container: HTMLElement, config: ModelConfig) {
     this.config = config
@@ -141,6 +174,10 @@ export class Live2DRenderer implements AvatarRenderer {
     const model = (await Live2DModel.from(modelUrl, { autoInteract: false })) as unknown as Live2DModelLike
     this.model = model
     this.app!.stage.addChild(model)
+    // Skin accessories draw above the model.
+    this.pixi = PIXI as unknown as PixiLike
+    this.skinLayer = new this.pixi.Container()
+    this.app!.stage.addChild(this.skinLayer)
 
     const internal = model.internalModel
     // Newer Cubism Cores may not expose drawables.renderOrders, which the bundled framework
@@ -213,7 +250,8 @@ export class Live2DRenderer implements AvatarRenderer {
     this.layout()
   }
 
-  apply(frame: AnimatorOutput): void {
+  apply(frame: AnimatorOutput, dt = 1 / 60): void {
+    this.updateSkin(dt)
     this.pending = frame
     if (!this.model) return
     // Unmapped app expressions fall back to the model's neutral expression, else its default face.
@@ -239,7 +277,70 @@ export class Live2DRenderer implements AvatarRenderer {
     }
   }
 
+  /** Show a skin's accessories (none for the default skin, or if the model lacks the anchor meshes). */
+  setSkin(skin: Skin, baseUrl: string, anchors: typeof ANCHOR_MESHES = ANCHOR_MESHES): void {
+    this.anchors = anchors
+    for (const { sprite } of this.skinSprites) sprite.destroy()
+    this.skinSprites = []
+    this.skinLayer?.removeChildren()
+    const internal = this.model?.internalModel
+    if (!this.pixi || !this.skinLayer || !internal || !skin.accessories.length) return
+    const ids = Object.values(anchors)
+    if (ids.some((id) => internal.getDrawableIndex(id) < 0)) {
+      console.info(`[skin] ${skin.name} needs the meshes ${ids.join(', ')}, which this model doesn't have`)
+      return
+    }
+    for (const acc of skin.accessories) {
+      const sprite = this.pixi.Sprite.from(`${baseUrl}/${acc.file}`)
+      sprite.anchor.set(acc.pivot[0], acc.pivot[1])
+      sprite.visible = false
+      this.skinLayer.addChild(sprite)
+      this.skinSprites.push({ acc, sprite })
+    }
+  }
+
+  /** Move the accessories with the model: horns give the head frame, the neck the body. */
+  private updateSkin(dt: number): void {
+    const internal = this.model?.internalModel
+    const model = this.model
+    if (!internal || !model || !this.skinSprites.length) return
+    this.skinTime += dt
+    this.spinPhase = (this.spinPhase + dt * spinRate(this.state)) % 1
+    const toScreen = (id: string): { x: number; y: number } => {
+      const p = centroid(internal.getDrawableVertices(id))
+      return model.toGlobal(internal.localTransform.apply(p, { x: 0, y: 0 }))
+    }
+    const head = headFrame(toScreen(this.anchors.hornLeft), toScreen(this.anchors.hornRight))
+    const neck = toScreen(this.anchors.neck)
+    const body = { x: neck.x, y: neck.y, unit: head.unit, angle: 0 }
+    for (const { acc, sprite } of this.skinSprites) {
+      if (!sprite.texture.baseTexture.valid || !sprite.texture.width) continue
+      const p = place(acc, acc.anchor === 'head' ? head : body)
+      const k = p.width / sprite.texture.width
+      const sway = acc.sway ? ((acc.sway * Math.PI) / 180) * Math.sin(this.skinTime * 1.7) : 0
+      sprite.position.set(p.x, p.y)
+      sprite.rotation = p.rotation + sway
+      // A spinning propeller seen from the front: its width follows the cosine of the turn.
+      sprite.scale.set(acc.spin ? k * Math.cos(this.spinPhase * 2 * Math.PI) : k, k)
+      sprite.visible = true
+    }
+  }
+
+  /** Debug (tests): every drawable's centre in window coordinates, computed like the skin frames. */
+  debugMeshPoints(): Array<{ id: string; x: number; y: number }> {
+    const internal = this.model?.internalModel
+    const model = this.model
+    if (!internal || !model) return []
+    const rect = this.canvas.getBoundingClientRect()
+    const ids = (internal.coreModel as unknown as { _model: { drawables: { ids: string[] } } })._model.drawables.ids
+    return ids.map((id) => {
+      const p = model.toGlobal(internal.localTransform.apply(centroid(internal.getDrawableVertices(id)), { x: 0, y: 0 }))
+      return { id, x: rect.left + p.x, y: rect.top + p.y }
+    })
+  }
+
   onStateChange(state: AvatarState, flash: string | null): void {
+    this.state = state
     if (!this.model) return
     const ref = this.config.motionMap[state]
     if (ref) {
@@ -284,6 +385,8 @@ export class Live2DRenderer implements AvatarRenderer {
   }
 
   destroy(): void {
+    for (const { sprite } of this.skinSprites) sprite.destroy()
+    this.skinSprites = []
     try {
       this.model?.destroy({ children: true })
       this.app?.destroy(false, { children: true })

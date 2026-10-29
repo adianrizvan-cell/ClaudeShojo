@@ -80,6 +80,10 @@
       {
         "from": "resources/models",
         "to": "models"
+      },
+      {
+        "from": "resources/skins",
+        "to": "skins"
       }
     ],
     "win": {

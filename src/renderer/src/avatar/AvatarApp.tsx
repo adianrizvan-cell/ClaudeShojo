@@ -5,6 +5,7 @@ import { modelConfigFor, type Settings } from '@shared/settings'
 import type { AvatarSnapshot } from '@shared/stateMachine'
 import type { ExpressionName } from '@shared/live2dParams'
 import { EMOTE_FALLBACK, emoteFor, type EmoteKey } from '@shared/emotes'
+import { skinById } from '@shared/skins'
 import { Icon } from '../common/icons'
 import { Live2DRenderer } from './renderers/live2d'
 import { PlaceholderRenderer } from './renderers/placeholder'
@@ -42,6 +43,8 @@ export function AvatarApp(): ReactElement {
   /** Test/demo only: a pretend beat (BPM) so dancing can be shown without real audio. */
   const fakeBeatRef = useRef<{ bpm: number; t0: number } | null>(null)
   const composeRef = useRef<HTMLTextAreaElement>(null)
+  /** Which skin the current renderer shows (applied from the animation loop when either changes). */
+  const appliedSkin = useRef<{ id: string; renderer: AvatarRenderer | null }>({ id: '', renderer: null })
 
   const [settings, setSettings] = useState<Settings | null>(null)
   const [snapshot, setSnapshot] = useState<AvatarSnapshot | null>(null)
@@ -291,6 +294,10 @@ export function AvatarApp(): ReactElement {
       const p = previewRef.current
       if (p && now < p.until) out.expression = p.name
       r.apply(out, dt)
+      if (s.avatar.skin !== appliedSkin.current.id || r !== appliedSkin.current.renderer) {
+        appliedSkin.current = { id: s.avatar.skin, renderer: r }
+        r.setSkin?.(skinById(s.avatar.skin), `shojo://skins/${encodeURIComponent(s.avatar.skin)}`)
+      }
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
@@ -443,6 +450,10 @@ export function AvatarApp(): ReactElement {
       snapshot: () => snapshotRef.current,
       hitTest: (x: number, y: number) => rendererRef.current?.hitTest(x, y) ?? false,
       mouthSource: () => speechRef.current.source,
+      meshPoints: () => (rendererRef.current as unknown as { debugMeshPoints?: () => unknown[] })?.debugMeshPoints?.() ?? [],
+      /** Show a skin on another model by naming its anchor meshes (tests). */
+      trySkin: (id: string, anchors: { hornLeft: string; hornRight: string; neck: string }) =>
+        rendererRef.current?.setSkin?.(skinById(id), `shojo://skins/${id}`, anchors),
       fakeMusic: (bpm: number | null) => (fakeBeatRef.current = bpm ? { bpm, t0: performance.now() } : null)
     }
   }, [appInfo])
