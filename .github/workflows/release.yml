@@ -1,0 +1,175 @@
+# Builds the macOS app and tries to auto-rig the character with PSD2Live, then publishes
+# both as a (pre)release. Run it from the Actions tab ("Run workflow") or by pushing a v* tag.
+#
+# Security:
+# - PSD2Live is third-party GPL code, pinned to one reviewed commit. Its Gradle wrapper is
+#   checked against Gradle's published checksums, the prebuilt runtime download is off, and
+#   it runs in an emptied environment, in a job whose token can only read this repo.
+# - Only the release job can write, and it runs no third-party build code.
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  PSD2LIVE_REPO: https://github.com/tsunehimatoi/psd2live
+  PSD2LIVE_COMMIT: 5695935520783565566485c2b0d6e04618cb43e0
+
+jobs:
+  app:
+    name: App (macOS dmg)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Unsigned: no Apple Developer certificate. macOS asks once (right-click → Open).
+      - run: npx electron-builder --mac dmg --arm64 --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-mac
+          path: release/*.dmg
+          if-no-files-found: error
+
+  rig:
+    name: Model (layered PSD → PSD2Live rig)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pipeline dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg xvfb
+          pip install -r tools/art-pipeline/requirements.txt
+      - name: Assemble the layered PSD from art/parts
+        # Exit code 3 = every stage done and the rig stage blocked (PSD2Live is run below).
+        run: |
+          set +e
+          PYTHONPATH=tools/art-pipeline python -m shojo_art pipeline art/source/claude-chan_bust.webp
+          code=$?
+          set -e
+          [ "$code" = 0 ] || [ "$code" = 3 ] || exit "$code"
+          test -s art/work/pipeline/claude-chan_bust_layers.psd
+          mkdir -p out/model
+          cp art/work/pipeline/claude-chan_bust_layers.psd out/model/claude-chan_layers.psd
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Fetch PSD2Live at the pinned commit
+        run: |
+          git init -q "$GITHUB_WORKSPACE/_psd2live"
+          cd "$GITHUB_WORKSPACE/_psd2live"
+          git fetch -q --depth 1 "$PSD2LIVE_REPO" "$PSD2LIVE_COMMIT"
+          git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$PSD2LIVE_COMMIT"
+      # Scans the workspace; this repo has no wrapper, so it checks PSD2Live's.
+      - name: Check the Gradle wrapper checksum
+        uses: gradle/actions/wrapper-validation@v4
+        with:
+          min-wrapper-count: 1
+      - name: Rig with PSD2Live (sanitized environment)
+        run: |
+          cd "$GITHUB_WORKSPACE/_psd2live"
+          mkdir -p "$RUNNER_TEMP/p2l-home"
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP/p2l-home" JAVA_HOME="$JAVA_HOME" LANG=C.UTF-8 \
+            RUSTUP_HOME="$HOME/.rustup" CARGO_HOME="$HOME/.cargo" \
+            xvfb-run -a ./gradlew --no-daemon run -Ppsd2live.prebuiltRuntime=false \
+              --args="--input $GITHUB_WORKSPACE/out/model/claude-chan_layers.psd --output $GITHUB_WORKSPACE/out/model/rig --lang en" \
+            2>&1 | tee "$GITHUB_WORKSPACE/out/model/psd2live.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Check the rig files
+        run: |
+          cd out/model/rig
+          ls -la
+          model=$(find . -name '*.model3.json' | head -1)
+          moc=$(find . -name '*.moc3' | head -1)
+          test -n "$model" && test -n "$moc"
+          # byte 4 of a .moc3 is its format version (1-3 = Cubism 3-4.1, 4 = 4.2, 5 = 5.0, 6 = 5.3)
+          python3 -c "import sys; print('moc3 version', open(sys.argv[1],'rb').read(5)[4])" "$moc" | tee ../moc3-version.txt
+      - name: Preview of the rig (GIF, best effort)
+        continue-on-error: true
+        run: |
+          cd "$GITHUB_WORKSPACE/_psd2live"
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP/p2l-home" JAVA_HOME="$JAVA_HOME" LANG=C.UTF-8 \
+            RUSTUP_HOME="$HOME/.rustup" CARGO_HOME="$HOME/.cargo" \
+            xvfb-run -a ./gradlew --no-daemon run -Ppsd2live.prebuiltRuntime=false \
+              --args="export $GITHUB_WORKSPACE/out/model/claude-chan_layers.psd --target gif --set size=512 --output $GITHUB_WORKSPACE/out/model/preview"
+      - name: Package
+        if: always()
+        run: |
+          cd out/model
+          [ -d rig ] && (cd rig && zip -qr ../claude-chan-model.zip .) || true
+          ls -la
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model
+          path: |
+            out/model/claude-chan-model.zip
+            out/model/moc3-version.txt
+            out/model/psd2live.log
+            out/model/preview/
+            art/parts/preview/assembled_vs_reference.png
+          if-no-files-found: warn
+
+  release:
+    name: Publish release
+    needs: [app, rig]
+    if: always() && needs.app.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RIG_RESULT: ${{ needs.rig.result }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="build-$GITHUB_RUN_NUMBER"; fi
+          files=(dl/app-mac/*.dmg)
+          {
+            echo "Built by GitHub Actions from commit $GITHUB_SHA."
+            echo
+            echo "## App"
+            echo "- Download the \`arm64\` dmg for Apple Silicon Macs (M1 or later), \`x64\` for Intel Macs."
+            echo "- Not code-signed: the first time, right-click the app and choose **Open**."
+            echo "- The Live2D Cubism Core is not included (its licence doesn't allow it). Add \`live2dcubismcore.min.js\` in Settings → Cubism Core."
+            echo
+            echo "## Model"
+          } > notes.md
+          if [ "$RIG_RESULT" = success ] && [ -f dl/model/out/model/claude-chan-model.zip ]; then
+            files+=(dl/model/out/model/claude-chan-model.zip)
+            {
+              echo "- \`claude-chan-model.zip\`: auto-rigged by PSD2Live (commit ${PSD2LIVE_COMMIT:0:7}) from the layered PSD assembled from your drawings. $(cat dl/model/out/model/moc3-version.txt 2>/dev/null)."
+              echo "- **Untested in the app.** Unzip it, then pick the \`.model3.json\` in Settings. A moc3 of version 5 or higher needs a Cubism 5 Core."
+            } >> notes.md
+            for f in dl/model/out/model/preview/*.gif; do [ -f "$f" ] && files+=("$f"); done
+          else
+            echo "- The auto-rig did not succeed in this run (job result: $RIG_RESULT). See the run's logs and the \`model\` artifact." >> notes.md
+          fi
+          gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Claude Shojo $tag" --notes-file notes.md --prerelease
