@@ -199,7 +199,11 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="build-$GITHUB_RUN_NUMBER"; fi
           files=(dl/app-mac/release/*.zip)
           {
-            echo "Built by GitHub Actions from commit $GITHUB_SHA."
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "Claude-chan sits on your desktop and shows what Claude Code is doing: thinking, reading, editing, running commands, waiting for you, done. After installing, open Settings → Claude Code → **Connect**."
+            else
+              echo "Test build from commit $GITHUB_SHA."
+            fi
             echo
             echo "## App"
             echo "- Download \`Claude.Shojo-*-arm64-mac.zip\` for Apple Silicon Macs (M1 or later), \`Claude.Shojo-*-mac.zip\` for Intel Macs."
@@ -213,12 +217,21 @@ jobs:
             files+=(dl/model/out/model/claude-chan-model.zip)
             {
               echo "- Claude-chan is built into the app and selected automatically."
-              echo "- \`claude-chan-model.zip\`: the same model on its own, auto-rigged by PSD2Live (commit ${PSD2LIVE_COMMIT:0:7}) from the layered PSD assembled from your drawings. $(cat dl/model/out/model/moc3-version.txt 2>/dev/null)."
+              echo "- \`claude-chan-model.zip\`: the same model on its own, auto-rigged by PSD2Live (commit ${PSD2LIVE_COMMIT:0:7}). $(cat dl/model/out/model/moc3-version.txt 2>/dev/null). Her artwork and model are all rights reserved (see the README)."
               echo "- A moc3 of version 5 or higher needs a Cubism 5 Core (included)."
             } >> notes.md
             for f in dl/model/out/model/preview/*.gif; do [ -f "$f" ] && files+=("$f"); done
           else
             echo "- The auto-rig did not succeed in this run (job result: $RIG_RESULT). See the run's logs and the \`model\` artifact." >> notes.md
           fi
-          gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Claude Shojo $tag" --notes-file notes.md --prerelease
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Claude Shojo ${tag#v}" --notes-file notes.md --latest
+            # A real version replaces the numbered test builds.
+            for old in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName | select(startswith("build-"))'); do
+              gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            done
+          else
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Claude Shojo $tag" --notes-file notes.md --prerelease
+          fi

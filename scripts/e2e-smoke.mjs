@@ -10,8 +10,7 @@
 // Screenshots go to $SHOJO_SCREENSHOTS (default: ./test-results).
 import { _electron as electron } from 'playwright'
 import { spawn } from 'node:child_process'
-import { createServer } from 'node:http'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -144,21 +143,38 @@ try {
 
   // ---- panel -----------------------------------------------------------------------------
   const panelPromise = app.waitForEvent('window', (p) => p.url().includes('panel.html'))
-  await app.evaluate(() => globalThis.__shojo.openPanel('status'))
+  await app.evaluate(() => globalThis.__shojo.openPanel('her'))
   const panel = await panelPromise
-  await panel.waitForSelector('[data-testid="current-state"]')
-  await panel.setViewportSize({ width: 980, height: 720 }).catch(() => {})
-  await panel.screenshot({ path: join(shots, 'panel-status.png') })
-  for (const tab of ['Model', 'Claude Code', 'Chat', 'Appearance']) {
-    await panel.click(`nav button:has-text("${tab}")`)
+  await panel.waitForSelector('.masthead .mood')
+  await panel.screenshot({ path: join(shots, 'panel-her.png') })
+  for (const tab of ['Claude Code', 'About']) {
+    await panel.click(`.tabs button:has-text("${tab}")`)
     await sleep(500)
     await panel.screenshot({ path: join(shots, `panel-${tab.toLowerCase().replace(' ', '-')}.png`) })
   }
-  await panel.click('nav button:has-text("Status")')
-  await panel.click('button:has-text("Thinking")')
-  await avatar.waitForSelector('.avatar-root[data-state="thinking"]', { timeout: 5000 })
-  check('panel state tester drives the avatar', true)
-  await panel.click('button:has-text("Idle")')
+  await panel.click('.tabs button:has-text("Her")')
+  await panel.click('.skin[data-skin="propeller"]')
+  await sleep(200)
+  check('panel: picking an outfit changes her skin', (await app.evaluate(() => globalThis.__shojo.store.get().avatar.skin)) === 'propeller')
+  await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'thinking.start', source: 'manual', sessionId: 'p' }))
+  try {
+    await panel.waitForSelector('.mood[data-state="thinking"]', { timeout: 5000 })
+    check('panel shows what she is doing', true)
+  } catch {
+    check('panel shows what she is doing', false)
+  }
+  await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'reset', source: 'manual' }))
+  await app.evaluate(() => globalThis.__shojo.store.update({ avatar: { skin: 'default' } }))
+
+  // ---- nothing above her head takes clicks --------------------------------------------------
+  {
+    const above = await avatar.evaluate(() => {
+      const top = parseFloat(getComputedStyle(document.querySelector('.avatar-root')).getPropertyValue('--head-top')) || innerHeight * 0.18
+      const pts = [0.25, 0.5, 0.75].flatMap((fx) => [0.3, 0.7].map((fy) => [innerWidth * fx, top * fy]))
+      return pts.filter(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-interactive]') || window.__shojoDebug.hitTest(x, y)).length
+    })
+    check('clicks above her head pass through', above === 0, `${above} points caught`)
+  }
 
   // ---- thought bubble with emotes -----------------------------------------------------------
   await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'tool.start', source: 'manual', sessionId: 'tb', tool: 'Edit', detail: 'App.tsx' }))
@@ -178,98 +194,6 @@ try {
     check('thought bubble shows the error emote on a Claude Code error', false)
   }
   await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'reset', source: 'manual' }))
-
-  // ---- chat bubble → Claude Code (a stand-in `claude` that replays real stream-json output) ----
-  if (process.platform !== 'win32') {
-    const fake = join(tmp, 'fake-claude.sh')
-    const fixture = join(root, 'tests/fixtures/claude-print-stream.jsonl')
-    writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$*" > "${join(tmp, 'fake-claude-args.txt')}"\ncat > "${join(tmp, 'fake-claude-stdin.txt')}"\ncat "${fixture}"\n`, { mode: 0o755 })
-    await app.evaluate((_e, cliPath) => globalThis.__shojo.store.update({ integrations: { chatBackend: 'claudeCode', claudeCode: { cliPath, chatSessionId: null } } }), fake)
-    try {
-      await avatar.click('.chat-bubble-button')
-      await avatar.waitForSelector('.bubble-compose textarea', { timeout: 3000 })
-      await sleep(500)
-      await avatar.screenshot({ path: join(shots, 'chat-compose.png'), omitBackground: true })
-      await avatar.fill('.bubble-compose textarea', 'Say hi in five words.')
-      await avatar.press('.bubble-compose textarea', 'Enter')
-      await avatar.waitForSelector('.bubble-reply:has-text("friendly fellow human")', { timeout: 10_000 })
-      await sleep(500)
-      await avatar.screenshot({ path: join(shots, 'chat-reply.png'), omitBackground: true })
-      const sent = readFileSync(join(tmp, 'fake-claude-stdin.txt'), 'utf8')
-      const sid = await app.evaluate(() => globalThis.__shojo.store.get().integrations.claudeCode.chatSessionId)
-      check('chat bubble → Claude Code → reply in her bubble', sent === 'Say hi in five words.' && sid === 'SESSION', `stdin ${JSON.stringify(sent)}, session ${sid}`)
-    } catch (e) {
-      check('chat bubble → Claude Code → reply in her bubble', false, String(e).split('\n')[0])
-    }
-
-    // A long reply: shown whole (no cutting), the bubble grows over her and scrolls to the end.
-    const long = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long answer from Claude.`).join('\n') + '\nTHE END'
-    const ev = (o) => `printf '%s\\n' '${JSON.stringify(o).replace(/'/g, "'\\''")}'`
-    const longScript = [
-      '#!/bin/sh',
-      'cat > /dev/null',
-      ev({ type: 'system', subtype: 'init', session_id: 'SESSION' }),
-      ...long.split(/(?<=\n)/).map((t) => ev({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: t } } })),
-      ev({ type: 'result', subtype: 'success', is_error: false, result: long, session_id: 'SESSION' })
-    ].join('\n')
-    const fakeLong = join(tmp, 'fake-claude-long.sh')
-    writeFileSync(fakeLong, longScript + '\n', { mode: 0o755 })
-    await app.evaluate((_e, cliPath) => globalThis.__shojo.store.update({ integrations: { claudeCode: { cliPath } } }), fakeLong)
-    try {
-      await avatar.click('.bubble-actions button:has-text("Reply")')
-      await avatar.fill('.bubble-compose textarea', 'Tell me everything')
-      await avatar.press('.bubble-compose textarea', 'Enter')
-      await avatar.waitForSelector('.bubble-reply.bubble-long:has-text("THE END")', { timeout: 10_000 })
-      await sleep(600)
-      const st = await avatar.evaluate(() => {
-        const t = document.querySelector('.bubble-reply .bubble-text')
-        return { len: t.textContent.length, scrollable: t.scrollHeight > t.clientHeight, atEnd: t.scrollTop + t.clientHeight >= t.scrollHeight - 8 }
-      })
-      await avatar.screenshot({ path: join(shots, 'chat-long-reply.png'), omitBackground: true })
-      check('a long reply is shown whole, scrolls, and follows the end', st.len === long.length && st.scrollable && st.atEnd, JSON.stringify(st))
-      await avatar.click('.bubble-actions button[aria-label="Close"]')
-    } catch (e) {
-      check('a long reply is shown whole, scrolls, and follows the end', false, String(e).split('\n')[0])
-    }
-
-    // Japanese voice: Claude's extra "[ja]" line stays out of the bubble and goes to
-    // VOICEVOX (a stand-in engine here), whose audio drives her mouth.
-    const queries = []
-    const wav = (() => {
-      const rate = 16000, n = rate * 1.5, b = Buffer.alloc(44 + n * 2)
-      b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22)
-      b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40)
-      for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 8) * 12000 * (0.5 + 0.5 * Math.sin(i / 1600))), 44 + i * 2)
-      return b
-    })()
-    const vv = createServer((req, res) => {
-      const u = new URL(req.url, 'http://x')
-      if (u.pathname === '/audio_query') queries.push(u.searchParams.get('text'))
-      if (u.pathname === '/version') return res.end('"0.21.1"')
-      if (u.pathname === '/audio_query') return res.end('{"speedScale":1,"pitchScale":0}')
-      if (u.pathname === '/synthesis') { res.setHeader('Content-Type', 'audio/wav'); return res.end(wav) }
-      res.statusCode = 404; res.end()
-    })
-    await new Promise((r) => vv.listen(0, '127.0.0.1', r))
-    const jaReply = 'Done!\n[ja] できたよ！'
-    const fakeJa = join(tmp, 'fake-claude-ja.sh')
-    writeFileSync(fakeJa, ['#!/bin/sh', 'cat > /dev/null', ev({ type: 'system', subtype: 'init', session_id: 'SESSION' }), ev({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: jaReply } } }), ev({ type: 'result', subtype: 'success', is_error: false, result: jaReply, session_id: 'SESSION' })].join('\n') + '\n', { mode: 0o755 })
-    await app.evaluate((_e, { cliPath, url }) => globalThis.__shojo.store.update({ integrations: { claudeCode: { cliPath } }, voice: { enabled: true, engine: 'voicevox', language: 'ja', voicevoxUrl: url } }), { cliPath: fakeJa, url: `http://127.0.0.1:${vv.address().port}` })
-    try {
-      await avatar.click('.chat-bubble-button')
-      await avatar.fill('.bubble-compose textarea', 'Are you done?')
-      await avatar.press('.bubble-compose textarea', 'Enter')
-      await avatar.waitForSelector('.bubble-reply:has-text("Done!")', { timeout: 10_000 })
-      let src = null
-      for (let i = 0; i < 40 && src !== 'audio-file'; i++) { await sleep(100); src = await avatar.evaluate(() => window.__shojoDebug.mouthSource()) }
-      const shown = await avatar.evaluate(() => document.querySelector('.bubble-reply .bubble-text').textContent)
-      check('Japanese voice: [ja] line hidden, spoken by VOICEVOX, mouth follows the audio', shown === 'Done!' && queries[0] === 'できたよ！' && src === 'audio-file', JSON.stringify({ shown, queries, src }))
-    } catch (e) {
-      check('Japanese voice: [ja] line hidden, spoken by VOICEVOX, mouth follows the audio', false, String(e).split('\n')[0])
-    }
-    vv.close()
-    await app.evaluate(() => globalThis.__shojo.store.update({ voice: { enabled: false } }))
-  }
 
   // ---- drop her near a corner: she snaps into it ---------------------------------------------
   const snap = await app.evaluate(async ({ screen }) => {
@@ -319,8 +243,6 @@ try {
       const thinkingZ = await avatar.evaluate(() => window.__shojoDebug.readParam('ParamAngleZ'))
       check('thinking pose tilts the head (ParamAngleZ)', thinkingZ > 2, thinkingZ.toFixed(2))
       await avatar.screenshot({ path: join(shots, 'live2d-thinking.png'), omitBackground: true })
-      await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'speech.start', source: 'manual', lipSync: 'text' }))
-      await avatar.evaluate(() => window.shojo.invoke('avatar:command', { type: 'speakText', text: '' }))
       const lh = await avatar.evaluate(() => window.__shojoDebug.hitTest(innerWidth / 2, innerHeight * 0.55))
       check('Live2D pixel hit test finds the model', lh)
     } catch (e) {

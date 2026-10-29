@@ -23,16 +23,13 @@ export function buildAvatarMenu(a: MenuActions): MenuItemConstructorOptions[] {
   const s = a.getSettings().avatar
   return [
     { label: s.visible ? 'Hide avatar' : 'Show avatar', click: a.toggleAvatar },
-    { label: 'Settings…', click: () => a.openPanel('appearance') },
-    { label: 'Chat with Claude…', click: () => a.openPanel('chat') },
+    { label: 'Settings…', click: () => a.openPanel('her') },
     { type: 'separator' },
     {
-      label: 'Mouse interaction',
-      submenu: [
-        { label: 'Smart (click the avatar, not around it)', type: 'radio', checked: s.interaction === 'smart', click: () => a.setInteraction('smart') },
-        { label: 'Click-through (locked)', type: 'radio', checked: s.interaction === 'clickThrough', click: () => a.setInteraction('clickThrough') },
-        { label: 'Solid window', type: 'radio', checked: s.interaction === 'solid', click: () => a.setInteraction('solid') }
-      ]
+      label: 'Click-through',
+      type: 'checkbox',
+      checked: s.interaction === 'clickThrough',
+      click: (i) => a.setInteraction(i.checked ? 'clickThrough' : 'smart')
     },
     { label: 'Always on top', type: 'checkbox', checked: s.alwaysOnTop, click: (i) => a.setAlwaysOnTop(i.checked) },
     {

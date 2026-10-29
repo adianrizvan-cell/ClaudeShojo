@@ -133,14 +133,13 @@ ClaudeChan/
 ```
 
 ## 9. Import and verify in the app
-1. Settings → Model → *Locate live2dcubismcore.min.js…* (from the Cubism SDK for Web).
-2. *Import .model3.json…*: the app validates every referenced file and copies only those.
-3. Check the expression auto-mapping (▶ previews), scale/offset and accent motions.
-4. Automated: `SHOJO_TEST_CORE=… SHOJO_TEST_MODEL=…/ClaudeChan.model3.json npm run test:e2e`. This checks load, parameter motion, blinking, the thinking pose and pixel hit testing.
-5. Manual: `docs/MANUAL_TEST_CHECKLIST.md` § Live2D and the QA list below.
+1. Put the export in `resources/models/claude-chan/` and `live2dcubismcore.min.js` (from the Cubism SDK for Web) in `resources/cubism/`; the app installs and selects the bundled model on start. Release builds do this in CI.
+2. Check the expressions per state, scale and accent motions.
+3. Automated: `SHOJO_TEST_CORE=… SHOJO_TEST_MODEL=…/ClaudeChan.model3.json npm run test:e2e`. This checks load, parameter motion, blinking, the thinking pose and pixel hit testing.
+4. Manual: `docs/MANUAL_TEST_CHECKLIST.md` § Live2D and the QA list below.
 
 ### Rig QA checklist
-- [ ] Every “✅” parameter in §3 exists; the Model tab shows no warnings.
+- [ ] Every “✅” parameter in §3 exists.
 - [ ] Blinks close fully at 0 at every AngleX/Y keyform, with no gaps at the lid edges; the eye lock stays in front of the closed eye.
 - [ ] Mouth shapes A/I/U/E/O are distinct at OpenY 0.5 and 1.0; no teeth outside the lips.
 - [ ] ±30° head turns: no tearing at the jaw, neck, horns or hair edges.

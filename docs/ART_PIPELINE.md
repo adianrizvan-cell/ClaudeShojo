@@ -34,7 +34,7 @@ Run: `python -m shojo_art audit art/source/claude-chan_bust.webp`
 | 6 | Draw missing parts | Same | **Manual**: open mouth set, eyelids, optional arm |
 | 7 | Pre-flight check | `python -m shojo_art validate` | **Automated** |
 | 8 | Rigging | Live2D Cubism Editor 5.x (macOS) | **Assisted**: auto deformers and auto sway; the rest is manual |
-| 9 | Export, import, test | Cubism *Export For Runtime* → app Settings → Model | **Mostly automated**: E2E test script plus the manual checklist |
+| 9 | Export, import, test | Cubism *Export For Runtime* → bundled in the app | **Mostly automated**: E2E test script plus the manual checklist |
 
 ## 2. Stage details
 
@@ -114,7 +114,7 @@ This fails on:
 - an opaque background baked into a layer.
 
 ### 8–9. Rig, export, import, test
-Follow `docs/RIGGING_WORKFLOW.md`. Then: Settings → Model → import `.model3.json`. Run the state tester, `npm run test:e2e` with `SHOJO_TEST_MODEL` pointing at the export, and `docs/MANUAL_TEST_CHECKLIST.md` § Live2D.
+Follow `docs/RIGGING_WORKFLOW.md`. Then bundle the export in `resources/models/claude-chan/` (CI does this for releases). Run `npm run test:e2e` with `SHOJO_TEST_MODEL` pointing at the export, and `docs/MANUAL_TEST_CHECKLIST.md` § Live2D.
 
 ## 3. Automation vs. manual summary
 

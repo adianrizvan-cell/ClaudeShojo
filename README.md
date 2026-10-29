@@ -1,181 +1,115 @@
 # Claude Shojo
 
-<img width="150" height="150" alt="Claude Shojo app icon: Claude-chan with a propeller cap and a lollipop" src="docs/images/icon.png" />
+<img width="150" alt="Claude Shojo app icon: Claude-chan with a propeller cap and a lollipop" src="docs/images/icon.png" />
 
-A desktop VTuber companion for Claude. **Claude-chan**, a Live2D demon girl, sits on your desktop (on top of everything, even full-screen apps) and shows what Claude Code is doing: thinking, reading, editing, running commands, waiting for your approval, done, or stuck. Click the bubble above her head to talk to Claude through your own Claude Code. Electron + React + TypeScript, rendered with **Live2D Cubism**.
+**Claude-chan lives on your desktop and shows you what Claude Code is doing.** She's a Live2D demon girl who sits on top of your windows, even full-screen apps. When Claude thinks, she thinks. When it reads, edits or runs commands, a thought bubble shows it. When it needs your approval she waits for you, and when a task is done she celebrates.
 
 <p align="center">
-  <img width="300" alt="Demo: you ask her to fix a failing test; she thinks, reads, edits, runs the tests, waits for your approval, answers, and celebrates" src="docs/images/demo.webp" />
+  <img width="300" alt="Demo: Claude Code works on a task; she thinks, reads, edits, waits for approval, runs the tests and celebrates" src="docs/images/demo.webp" />
   <br>
-  <sub>The real app and her Live2D model, recorded automatically (1.6× speed). <a href="docs/media/demo.mp4">Full-length video (MP4)</a></sub>
+  <sub>The real app and her Live2D model, recorded automatically. <a href="docs/media/demo.mp4">Full-length video (MP4)</a></sub>
 </p>
 
-## Her states
+## What she shows
 
-| | | | |
-|:-:|:-:|:-:|:-:|
-| <img width="170" alt="Idle" src="docs/images/states/idle.png"><br>**Idle** | <img width="170" alt="Typing a message into her bubble" src="docs/images/states/chat.png"><br>**You type to her** | <img width="170" alt="Thinking" src="docs/images/states/thinking.png"><br>**Thinking** | <img width="170" alt="Reading files" src="docs/images/states/reading.png"><br>**Reading files** |
-| <img width="170" alt="Editing code" src="docs/images/states/editing.png"><br>**Editing code** | <img width="170" alt="Running commands" src="docs/images/states/running.png"><br>**Running commands** | <img width="170" alt="Waiting for your approval" src="docs/images/states/waiting.png"><br>**Waiting for you** | <img width="170" alt="Answering in her speech bubble" src="docs/images/states/speaking.png"><br>**Answering** |
-| <img width="170" alt="Done" src="docs/images/states/success.png"><br>**Done** | <img width="170" alt="Error" src="docs/images/states/error.png"><br>**Error** | <img width="170" alt="Dancing to music" src="docs/images/states/dancing.png"><br>**Dancing to music** | <img width="170" alt="Sleepy" src="docs/images/states/sleepy.png"><br>**Sleepy** |
+| | | | | |
+|:-:|:-:|:-:|:-:|:-:|
+| <img width="150" alt="Idle" src="docs/images/states/idle.png"><br>**Hanging out** | <img width="150" alt="Thinking" src="docs/images/states/thinking.png"><br>**Thinking** | <img width="150" alt="Reading files" src="docs/images/states/reading.png"><br>**Reading files** | <img width="150" alt="Editing code" src="docs/images/states/editing.png"><br>**Editing code** | <img width="150" alt="Running commands" src="docs/images/states/running.png"><br>**Running commands** |
+| <img width="150" alt="Waiting for your approval" src="docs/images/states/waiting.png"><br>**Needs you** | <img width="150" alt="Done" src="docs/images/states/success.png"><br>**Done!** | <img width="150" alt="Error" src="docs/images/states/error.png"><br>**Something broke** | <img width="150" alt="Dancing to music" src="docs/images/states/dancing.png"><br>**Dancing to music** | <img width="150" alt="Sleepy" src="docs/images/states/sleepy.png"><br>**Napping** |
 
-### Skins
+### Outfits
 
-| | |
-|:-:|:-:|
-| <img width="200" alt="Propeller cap and lollipop skin" src="docs/images/states/skin-idle.png"><br>**Propeller cap & lollipop** | <img width="200" alt="The same skin while Claude works: the propeller spins faster" src="docs/images/states/skin-working.png"><br>**…while Claude works** (the propeller spins faster) |
+| | | |
+|:-:|:-:|:-:|
+| <img width="190" alt="Propeller cap and lollipop outfit" src="docs/images/states/skin-idle.png"><br>**Propeller cap & lollipop** | <img width="190" alt="While Claude works the propeller spins faster" src="docs/images/states/skin-working.png"><br>The propeller spins faster while Claude works | <img width="190" alt="She bites her lollipop when a task is done" src="docs/images/states/skin-bite.png"><br>She takes a bite of her lollipop when a task is done |
 
-Settings → **Appearance** → *Skin*. The accessories follow her head and body as she moves.
+The cap turns and tilts with her head. After each bite, the lollipop is whole again about a second later.
 
 ## Install (macOS)
 
-1. Open the repo's **Releases** page and download the newest `Claude.Shojo-*-arm64-mac.zip` (Apple Silicon, M1 or later) or `Claude.Shojo-*-mac.zip` (Intel).
-2. Unzip it and drag **Claude Shojo** into Applications. It isn't signed (that needs a paid Apple Developer ID), so macOS calls it "damaged" until you run this once in Terminal:
+1. Download the newest `Claude.Shojo-*-arm64-mac.zip` (Apple Silicon) or `Claude.Shojo-*-mac.zip` (Intel) from [Releases](../../releases/latest).
+2. Unzip it and drag **Claude Shojo** into Applications.
+3. The app isn't signed with a paid Apple Developer ID, so macOS says it's "damaged" until you run this once in Terminal (and again after each update):
    ```bash
    xattr -cr "/Applications/Claude Shojo.app"
    ```
-   Then open it normally. Do this again after each update.
-3. She appears at the bottom-right. Everything she needs is included: the Live2D Cubism Core and her rigged model are built in and selected automatically.
-4. Settings → **Claude Code** → *Install hooks*, so she reacts to every Claude Code session on your computer, not just her own chat.
+4. Open it. She appears at the bottom-right of your screen.
+5. In Settings → **Claude Code**, click **Connect**, then start a new `claude` session. That's it.
 
-Releases are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)): run *Release* from the Actions tab, or push a `v*` tag. The Mac app is packaged on Linux (GitHub's Mac machines weren't available to this repo), and her rig is reused until the art changes, so a release takes a few minutes.
+Everything she needs is built in, including the Live2D Cubism Core and her rigged model.
 
-## What she does
+## Using her
 
-| Feature | Status |
-|---|---|
-| **Her model**: Live2D Cubism 5 rig (head, eyes, brows, mouth, body, hair physics; 7 expressions; idle, blink, talk, nod, shake motions), auto-rigged by PSD2Live from the parts you drew | ✅ Built in CI on every release; runs in the app with a Cubism 5 Core (included) |
-| **Talk to her**: click the bubble above her head (or double-click her, or `Ctrl+Alt+Shift+K`) and type; the message continues **your most recently used Claude Code session** (in its own project folder) through your own Claude Code (`claude -p`), and the reply streams into her speech bubble. Long replies are shown whole: the bubble grows over her and scrolls, stays open while your mouse is on it, and has Reply / Open chat / close buttons | ✅ Tested against real Claude Code 2.1.312 output |
-| **Reacts to Claude Code**: poses and expressions per state (thinking pose, Shy face when waiting for approval, Sad face on errors) via Claude Code hooks | ✅ |
-| **Thought bubble with emotes**: thinking, typing, reading, coding, running commands, searching, web, waiting, done, error, sleepy, music ([sheet](docs/images/emotes.png)); add your own in Settings → Appearance → *Open emotes folder* | ✅ |
-| **Snaps to screen corners** when you drop her near one | ✅ |
-| **Stays on top of full-screen apps** and on every desktop/Space | ✅ (macOS behaviour not yet confirmed on a real Mac) |
-| **Dances to music**: nods on the beat and sways to whatever your computer plays (opt-in; audio analysed locally, never recorded) | ✅ Beat tracking tested; real system-audio capture on macOS not yet confirmed |
-| Transparent always-on-top window, drag, smart click-through, size/opacity, tray, global shortcuts, launch at login | ✅ |
-| Blinking, eye tracking, breathing, idle motion, lip sync (text-driven, audio file, microphone) | ✅ |
-| **Japanese anime-girl voice**: she says each reply aloud in casual Japanese with a [VOICEVOX](https://voicevox.hiroshiba.jp/) voice (free, runs on your Mac), her mouth following the audio; or the Mac's own Japanese voice pitched up | ✅ Tested with a stand-in VOICEVOX engine; needs the VOICEVOX app for the anime voices |
-| **Skins**: Propeller cap & lollipop (cap turns and tilts with her head; the propeller spins faster while Claude works) | ✅ Recorded with her real model |
-| Anthropic API chat with your own key, instead of Claude Code | ✅ Optional |
-| Windows build | ⚙️ `npm run dist:win` configured, not built in CI yet |
-
-<img width="700" alt="Her thought-bubble emotes" src="docs/images/emotes.png" />
-
-Notes on how all of this was built, and what is still open, are in [`notes/`](notes/README.md); design and technical docs are in [`docs/`](docs/INDEX.md). The whole repo opens as an Obsidian vault and reads fine on GitHub.
-
-## Build from source
-
-Prerequisites: **Node.js 20+** (22 recommended), npm, and Windows 10/11 (primary target; macOS and Linux also run).
-
-```bash
-npm install
-npm run dev          # development with hot reload
-# or
-npm run build && npm start
-```
-
-The avatar appears at the bottom-right. Hover her for controls, right-click for a menu, click the bubble above her head (or double-click her) to talk. Open settings with the gear button, the tray icon, or `Ctrl+Alt+Shift+S`.
-
-### Build a distributable
-
-```bash
-npm run dist:win     # NSIS installer + portable .exe (run on Windows)
-npm run dist:mac     # .dmg (run on macOS)
-npm run dist:linux   # AppImage
-```
-
-Output goes to `release/`. A local build has no Cubism Core or rigged model unless you put `live2dcubismcore.min.js` in `resources/cubism/` and the model in `resources/models/claude-chan/` first; the release workflow does both.
-
-## Using another Live2D model
-
-Claude-chan is built in. To use a different model:
-
-1. Download the **Cubism SDK for Web** from <https://www.live2d.com/en/sdk/download/web/> and accept Live2D’s license.
-2. Settings → **Model** → *Locate live2dcubismcore.min.js…* → choose `Core/live2dcubismcore.min.js` from the SDK.
-3. *Import .model3.json…* → choose a model exported via Cubism Editor “Export For Runtime”. The app validates it, copies only the referenced files into its library, and activates it.
-4. Adjust scale/offset, check the expression mapping (▶ previews), optionally map accent motions, and override parameter IDs if the model doesn’t use Cubism standard IDs.
-
-Any properly licensed Cubism 3/4/5 model works, for example Live2D’s sample models for testing. For the parameter IDs the app animates, see [`docs/RIGGING_WORKFLOW.md` §3](docs/RIGGING_WORKFLOW.md#3-parameters-the-app-drives).
-
-## Claude Code
-
-Settings → **Claude Code** → *Install hooks* → *Run self-test* → start a new `claude` session. Details, the event mapping and troubleshooting are in [`docs/CLAUDE_CODE_INTEGRATION.md`](docs/CLAUDE_CODE_INTEGRATION.md).
-
-The hooks are asynchronous (Stop/StopFailure are synchronous but instant) and print nothing, so they cannot block or change Claude Code. Your existing `settings.json` is backed up first. The app only sees what the documented hooks report; it has no access to the Claude desktop app’s internals.
-
-## Talk to her (through Claude Code)
-
-Click the little speech bubble above her head (or double-click her, or press `Ctrl+Alt+Shift+K`), type, and press Enter. The message goes to **your own Claude Code** (`claude -p`): no API key, your Claude login and settings, and the reply appears in her speech bubble. By default it continues **the Claude Code session you used most recently** (found from Claude Code's own session files, in that session's project folder), so you can keep talking to the Claude you were just working with; Settings → **Chat** → *Send messages to* switches to her own separate session, and *New chat* starts a fresh one. *Open in Terminal* opens the same session in `claude --resume`. You need to be logged in to Claude Code once: run `claude` in Terminal and type `/login`. Choose the folder Claude works in and its permission mode there (she can't show approval prompts, so anything that would ask is declined and she says so).
-
-While Claude Code works (in her chat or any terminal with the hooks installed), she shows it: a thinking pose, and a **thought bubble** with an emote for thinking, reading, editing, running commands, searching, the web, waiting for your approval, done and errors. Put your own images in Settings → **Appearance** → *Open emotes folder* (one folder per state); without them she uses emoji.
-
-Also in **Appearance**: drop her near a screen corner and she **snaps into it**; with *Always on top* she stays **over full-screen apps** and on every desktop; and *Dance to music* makes her **bob and sway to whatever your computer is playing** (system audio is analysed locally; macOS asks once for Screen & System Audio Recording permission).
-
-### Her voice (Japanese)
-
-Settings → **Chat** → *Speak replies aloud*. With *Language: Japanese*, Claude adds a short casual Japanese version of each reply; the bubble keeps your language and she says the Japanese out loud.
-
-- **Anime voices:** install the free [VOICEVOX](https://voicevox.hiroshiba.jp/) app and keep it open; pick a voice in Settings → Chat (default: 春日部つむぎ). Each VOICEVOX character has its own terms; credit it (e.g. “VOICEVOX:春日部つむぎ”) if you publish recordings.
-- **Without VOICEVOX:** choose *System voice*: the Mac's Japanese voice (Kyoko / O-ren), pitched up.
-- *Say hello* tests it.
-
-### Anthropic API instead (optional)
-
-Settings → **Chat** → *Chat with: Anthropic API key*: paste an Anthropic API key (from console.anthropic.com), enable chat, and talk to her. Defaults: model `claude-opus-5-5`, low effort for snappy replies (changeable), streaming, and server-side refusal fallback. The key is stored only in the main process, encrypted with the OS keychain (Electron `safeStorage`), or kept for the session only if encryption isn’t available. `ANTHROPIC_API_KEY` in the environment also works. Usage is billed to your Anthropic account.
-
-## Keyboard shortcuts (global, configurable)
+- **Drag** her anywhere. Drop her near a corner and she snaps into it.
+- **Hover** for buttons: settings, click-through, hide, quit.
+- **Right-click** for a quick menu.
+- Only her own pixels take clicks. Everything around her, including the space above her head, clicks through to the window behind.
 
 | Shortcut | Action |
 |---|---|
-| `Ctrl+Alt+Shift+H` | Show / hide avatar |
-| `Ctrl+Alt+Shift+L` | Toggle click-through lock |
+| `Ctrl+Alt+Shift+H` | Show or hide her |
+| `Ctrl+Alt+Shift+L` | Click-through on/off |
 | `Ctrl+Alt+Shift+S` | Open settings |
-| `Ctrl+Alt+Shift+K` | Type a message to her |
-| `Ctrl+1…7` (in settings) | Switch tabs; `Esc` closes settings |
 
-## Development
+### Settings
 
-```bash
-npm test             # unit tests (vitest): state machine, hooks mapping (real fixtures), settings,
-                     # installer, bridge + hook script E2E, model validation, animator, lip sync, chat, secrets
-npm run typecheck
-npm run test:e2e     # builds, launches Electron via Playwright, checks windows, states, hooks, panel
-```
+| Her | Claude Code | About |
+|:-:|:-:|:-:|
+| <img width="260" alt="Her settings: outfit, size, stay on top, snapping, click-through, reactions" src="docs/images/panel-her.png"> | <img width="260" alt="Claude Code connection status" src="docs/images/panel-claude-code.png"> | <img width="260" alt="About, shortcuts and your data" src="docs/images/panel-about.png"> |
 
-On Linux CI or containers without a display or GPU:
+- **Thought bubble:** emotes for thinking, reading, editing, running commands, searching, the web, waiting, done, errors, napping and music. To use your own pictures, click *Open emotes folder* and drop images into a state's folder.
+- **Dance to music:** she nods on the beat and sways to whatever your computer is playing. The sound is analysed on your computer and never recorded. macOS asks once for Screen & System Audio Recording permission; only the audio is used.
+- **Stay on top:** keeps her over other windows and full-screen apps, on every desktop.
 
-```bash
-SHOJO_E2E_SOFTWARE_GL=1 xvfb-run -a node scripts/e2e-smoke.mjs
-# real Live2D check (files are not in the repo):
-SHOJO_TEST_CORE=/path/live2dcubismcore.min.js SHOJO_TEST_MODEL=/path/Hiyori/Hiyori.model3.json \
-  SHOJO_E2E_SOFTWARE_GL=1 xvfb-run -a node scripts/e2e-smoke.mjs
-```
+## How it works with Claude Code
 
-Layout: `src/main` (Electron main: windows, bridge, hooks installer, chat, settings, models), `src/preload`, `src/renderer` (avatar + panel React apps), `src/shared` (pure logic used by both, unit-tested), `hook/` (standalone hook relay), `docs/`. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+**Connect** adds small hooks to `~/.claude/settings.json`. Your existing file is backed up first, and only Claude Shojo's own entries are ever changed.
 
-Manual verification: [`docs/MANUAL_TEST_CHECKLIST.md`](docs/MANUAL_TEST_CHECKLIST.md).
+The hooks report events to the app on `127.0.0.1`: a prompt, tool use, permission requests, turn complete and errors. They run in the background, print nothing and can't block or change Claude Code. If several terminals are running, she combines them, and approvals take priority.
+
+She only knows what Claude Code's documented hooks report. She doesn't read your prompts or Claude's replies, and nothing leaves your computer.
+
+Details and troubleshooting are in [`docs/CLAUDE_CODE_INTEGRATION.md`](docs/CLAUDE_CODE_INTEGRATION.md).
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Black or opaque box around the avatar (Linux) | Requires a compositing window manager. Windows/macOS are transparent by default. |
-| “Live2D Cubism Core not installed” | Only in builds made without it: use a release build, or import `live2dcubismcore.min.js` in Settings → Model. |
-| She’s active but invisible | Fixed in build-3 and later (newer Cubism 5 Cores lack `renderOrders`). Update the app. |
-| macOS says the app is “damaged” | The app isn't signed. Run `xattr -cr "/Applications/Claude Shojo.app"` once after installing or updating. |
-| “Claude Code was not found” in her bubble | Install Claude Code, or set the path to `claude` in Settings → Chat. |
-| Chat says it needed permission | She can’t show Claude Code’s approval prompts. Choose a permission mode in Settings → Chat, or *Open in Terminal*. |
-| “WebGL unsupported” | GPU acceleration is disabled (VM / remote desktop / blocked driver). Update GPU drivers. The app falls back to the placeholder in Auto mode. |
-| Model loads but doesn’t move | It uses non-standard parameter IDs. Map them in Settings → Model → *Parameter ID overrides*. |
-| Can’t click the avatar | Click-through lock is on: press `Ctrl+Alt+Shift+L` or use the tray. |
-| Avatar lost off-screen | Tray → Reset position, or Settings → Appearance → Reset. |
-| Claude Code events not arriving | See [`docs/CLAUDE_CODE_INTEGRATION.md`](docs/CLAUDE_CODE_INTEGRATION.md#troubleshooting). |
-| Global shortcut does nothing | Another app owns it; choose another in Settings → General. |
+| macOS says the app is "damaged" | Run `xattr -cr "/Applications/Claude Shojo.app"` once after installing or updating. |
+| She doesn't react to Claude Code | Settings → Claude Code → **Test it**, then start a *new* `claude` session (running sessions don't pick up new hooks). |
+| Can't click her | Click-through is on. Press `Ctrl+Alt+Shift+L`, or use the menu bar icon. |
+| She's off-screen | Settings → Her → *Move her to the corner*. |
+| "WebGL unsupported" | GPU acceleration is off (VM, remote desktop or a blocked driver). Update your GPU drivers. |
+
+## Build from source
+
+You need Node.js 20+ (22 recommended).
+
+```bash
+npm install
+npm run dev                 # hot reload
+npm test                    # unit tests
+npm run typecheck
+npm run test:e2e            # launches the app with Playwright and checks windows, states, hooks, settings
+```
+
+On Linux without a display or GPU, run the end-to-end tests with `SHOJO_E2E_SOFTWARE_GL=1 xvfb-run -a node scripts/e2e-smoke.mjs`.
+
+A local build has no Cubism Core or rigged model. Put `live2dcubismcore.min.js` in `resources/cubism/` and her model in `resources/models/claude-chan/` first. The [release workflow](.github/workflows/release.yml) does both: it rigs her art with PSD2Live, downloads the official Core from Live2D, and packages the Mac app on Linux.
+
+Code layout:
+
+- `src/main`: Electron main process (windows, hook bridge, installer, settings)
+- `src/renderer`: avatar and settings React apps
+- `src/shared`: pure, unit-tested logic
+- `hook/`: the hook relay
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Notes on how she was built are in [`notes/`](notes/README.md). The repo also opens as an Obsidian vault.
 
 ## Licenses
 
-- This project’s code: MIT.
-- **Live2D Cubism Core**: proprietary, not in this repository. Release builds download the official Core from Live2D and include it as Redistributable Code under the Live2D Proprietary Software License Agreement. Publishing an app that uses Cubism may also require a **Cubism SDK Release License**, depending on your organisation’s size and revenue. Check Live2D’s current terms before publishing widely.
-- **pixi-live2d-display** (MIT) embeds the **Live2D Cubism Framework** (Live2D Open Software License).
-- PixiJS, React, Electron, `@anthropic-ai/sdk`, zod: MIT.
-- Claude-chan's artwork, model and emotes: yours (`art/`); rigged with [PSD2Live](https://github.com/tsunehimatoi/psd2live) (GPL-3.0), run as a separate build tool, not part of the app.
-- Other Live2D models remain under their own licenses (Live2D sample models: Free Material License; not included).
-- “Claude” is a trademark of Anthropic. This is an unofficial project; the character is an original design inspired by Claude.
+- **Code:** MIT ([LICENSE](LICENSE)).
+- **Claude-chan's artwork, model, outfits, emotes and icon** (`art/`, `resources/`, `docs/images/`): © the Claude Shojo author, all rights reserved. They aren't covered by the MIT license. Please don't reuse or redistribute them outside this app without permission.
+- **Live2D Cubism Core:** proprietary and not in this repository. Release builds include the official Core as Redistributable Code under the Live2D Proprietary Software License Agreement. **pixi-live2d-display** (MIT) embeds the Live2D Cubism Framework (Live2D Open Software License).
+- **Other libraries:** PixiJS, React, Electron and zod (MIT). Her rig is built with [PSD2Live](https://github.com/tsunehimatoi/psd2live) (GPL-3.0), which runs as a separate build tool and isn't part of the app.
+- "Claude" is a trademark of Anthropic. This is an unofficial fan project; the character is an original design inspired by Claude.

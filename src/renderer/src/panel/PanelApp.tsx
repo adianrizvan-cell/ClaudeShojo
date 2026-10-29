@@ -1,30 +1,48 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import type { AppInfo } from '@shared/ipc'
+import type { AvatarSnapshot } from '@shared/stateMachine'
+import icon from '../assets/icon.png'
 import { useSnapshot } from '../common/hooks'
 import { AboutTab } from './tabs/AboutTab'
-import { AppearanceTab } from './tabs/AppearanceTab'
-import { ChatTab } from './tabs/ChatTab'
 import { ClaudeCodeTab } from './tabs/ClaudeCodeTab'
-import { GeneralTab } from './tabs/GeneralTab'
-import { ModelTab } from './tabs/ModelTab'
-import { StatusTab } from './tabs/StatusTab'
+import { HerTab } from './tabs/HerTab'
 
 const api = window.shojo
 
 const TABS = [
-  { id: 'status', label: 'Status' },
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'model', label: 'Model' },
+  { id: 'her', label: 'Her' },
   { id: 'claude-code', label: 'Claude Code' },
-  { id: 'chat', label: 'Chat' },
-  { id: 'general', label: 'General' },
   { id: 'about', label: 'About' }
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
 function initialTab(): TabId {
   const t = new URLSearchParams(location.search).get('tab')
-  return (TABS.find((x) => x.id === t)?.id ?? 'status') as TabId
+  return (TABS.find((x) => x.id === t)?.id ?? 'her') as TabId
+}
+
+/** What she's up to, in a few words. */
+function mood(s: AvatarSnapshot | null): string {
+  if (!s) return '…'
+  if (s.sleepy) return 'Napping'
+  switch (s.state) {
+    case 'thinking':
+      return 'Thinking'
+    case 'working':
+      return 'Working'
+    case 'waitingApproval':
+      return 'Needs you'
+    case 'success':
+      return 'Done!'
+    case 'error':
+      return 'Something broke'
+    case 'listening':
+      return 'Listening'
+    case 'speaking':
+      return 'Talking'
+    default:
+      return 'Hanging out'
+  }
 }
 
 export function PanelApp(): ReactElement {
@@ -39,10 +57,10 @@ export function PanelApp(): ReactElement {
     })
   }, [])
 
-  // Keyboard: Ctrl+1..7 switch tabs, Escape closes the window.
+  // Keyboard: Ctrl+1..3 switch tabs, Escape closes the window.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if ((e.ctrlKey || e.metaKey) && /^[1-7]$/.test(e.key)) {
+      if ((e.ctrlKey || e.metaKey) && /^[1-3]$/.test(e.key)) {
         setTab(TABS[Number(e.key) - 1].id)
         e.preventDefault()
       }
@@ -54,35 +72,34 @@ export function PanelApp(): ReactElement {
 
   return (
     <div className="panel">
-      <aside className="sidebar">
-        <div className="brand">
-          <svg viewBox="-10 -10 20 20" width="28" height="28" aria-hidden="true">
-            {Array.from({ length: 8 }, (_, i) => (
-              <path key={i} transform={`rotate(${i * 45})`} d="M0 -9.5 L1.6 -2 L0 0 L-1.6 -2 Z" fill="#e8734a" />
-            ))}
-            <circle r="2.4" fill="#ffd6a8" />
-          </svg>
-          <div>
-            <strong>Claude Shojo</strong>
-            <small className={`state-pill state-${snap?.state ?? 'idle'}`}>{snap ? (snap.sleepy ? 'sleepy' : snap.state) : '…'}</small>
-          </div>
+      <header className="masthead">
+        <img className="masthead-icon" src={icon} alt="" draggable={false} />
+        <div className="masthead-text">
+          <h1>Claude Shojo</h1>
+          <span className="mood" data-state={snap?.sleepy ? 'sleepy' : (snap?.state ?? 'idle')} title={snap?.label}>
+            <span className="mood-dot" />
+            {mood(snap)}
+          </span>
         </div>
-        <nav>
+        <nav className="tabs" role="tablist">
           {TABS.map((t, i) => (
-            <button key={t.id} className={tab === t.id ? 'is-active' : ''} onClick={() => setTab(t.id)} title={`Ctrl+${i + 1}`}>
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              className={tab === t.id ? 'is-active' : ''}
+              data-tab={t.id}
+              onClick={() => setTab(t.id)}
+              title={`Ctrl+${i + 1}`}
+            >
               {t.label}
             </button>
           ))}
         </nav>
-      </aside>
+      </header>
       <main className="content" data-tab={tab}>
-        <h1>{TABS.find((t) => t.id === tab)?.label}</h1>
-        {tab === 'status' && <StatusTab />}
-        {tab === 'appearance' && <AppearanceTab appInfo={appInfo} />}
-        {tab === 'model' && <ModelTab />}
+        {tab === 'her' && <HerTab appInfo={appInfo} />}
         {tab === 'claude-code' && <ClaudeCodeTab />}
-        {tab === 'chat' && <ChatTab />}
-        {tab === 'general' && <GeneralTab appInfo={appInfo} />}
         {tab === 'about' && <AboutTab appInfo={appInfo} />}
       </main>
     </div>

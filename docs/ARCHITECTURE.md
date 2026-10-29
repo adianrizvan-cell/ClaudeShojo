@@ -18,8 +18,7 @@
 └────────────────────────────────────────┬────────────────────────────────────────────────┘
                      typed IPC (preload, contextIsolation, sandbox)
 ┌──────────── Avatar window (renderer) ──┴────────┐   ┌──────── Panel window (renderer) ───────┐
-│ AvatarApp: RAF loop                             │   │ React settings UI: Status, Appearance, │
-│  SpeechController (audio / text lip sync)       │   │ Model, Claude Code, Chat, General,     │
+│ AvatarApp: RAF loop, thought bubble, music      │   │ React settings UI: Her, Claude Code,   │
 │  AvatarAnimator (procedural params, expression) │   │ About                                  │
 │  AvatarRenderer ─┬─ Live2DRenderer (Cubism)     │   └────────────────────────────────────────┘
 │                  └─ PlaceholderRenderer (SVG)   │
@@ -30,10 +29,10 @@
 |---|---|
 | Avatar renderer | `src/renderer/src/avatar/renderers/` (`live2d.ts`, `placeholder.ts`, `types.ts`) |
 | Application UI | `src/renderer/src/panel/` |
-| AI integration | `src/main/bridgeServer.ts`, `src/shared/claudeCode.ts`, `src/main/hookInstaller.ts`, `hook/claude-shojo-hook.cjs`, `src/main/chatService.ts` |
+| AI integration | `src/main/bridgeServer.ts`, `src/shared/claudeCode.ts`, `src/main/hookInstaller.ts`, `hook/claude-shojo-hook.cjs` |
 | Animation state machine | `src/shared/stateMachine.ts`, `src/shared/events.ts` |
-| Procedural animation | `src/shared/animator.ts`, `src/shared/textLipSync.ts`, `src/renderer/src/avatar/audioLipSync.ts`, `speech.ts` |
-| Settings | `src/shared/settings.ts` (schema), `src/main/settingsStore.ts`, `src/main/secrets.ts` |
+| Procedural animation | `src/shared/animator.ts`, `src/shared/beat.ts`, `src/shared/skins.ts` |
+| Settings | `src/shared/settings.ts` (schema), `src/main/settingsStore.ts` |
 | Desktop window controls | `src/main/avatarWindow.ts`, `src/main/menus.ts`, `src/main/index.ts` |
 | IPC contract | `src/shared/ipc.ts`, `src/preload/index.ts` |
 
@@ -83,17 +82,6 @@ Every integration emits integration-neutral `AvatarEvent`s (`src/shared/events.t
 - **Breathing**: a sine whose rate depends on state.
 - **Wings**: flap frequency and amplitude follow the state’s energy.
 - **Speaking**: mouth open/form and A/I/U/E/O from lip sync, plus small head bobs.
-
-### Lip sync — labelled honestly
-
-| Source | Kind | When |
-|---|---|---|
-| Audio file test | **Audio-driven**: RMS loudness with gate/AGC; vowels estimated from band energies | Settings → Chat → *Audio lip sync test* |
-| Microphone | **Audio-driven** (VTuber mode) | Settings → Chat → *Microphone lip sync* |
-| Streamed chat reply | **Text-driven**: visemes from characters at ~14 chars/s | Chat replies without TTS |
-| System TTS | **Text-driven**, paced by `SpeechSynthesis` word-boundary events. The Web Speech API does not expose the audio, so this is *not* audio lip sync | Chat replies with *Speak replies aloud* |
-
-The speech bubble shows `audio lip sync` or `text-driven mouth` while the mouth is animated.
 
 ## Live2D integration details
 

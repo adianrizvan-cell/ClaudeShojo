@@ -14,8 +14,8 @@ How Claude-chan went from drawings to a rigged Live2D model in a released deskto
 - [Rigging with PSD2Live in GitHub Actions](2026-10-29-rigging-psd2live-ci.md): why the rig is built in CI, what the model contains.
 - [Releases and installing on a Mac](2026-10-29-releases-and-install.md): the release workflow, signing, the macOS warning.
 - [The invisible model bug](2026-10-29-invisible-model-fix.md): Cubism 5 Cores without `renderOrders`.
-- [Chatting through Claude Code](2026-10-29-claude-code-chat.md): `claude -p`, sessions, permissions.
-- [Avatar features](2026-10-29-avatar-features.md): speech bubble, thought-bubble emotes, corner snapping, full-screen, music, icon.
+- [Avatar features](2026-10-29-avatar-features.md): thought-bubble emotes, corner snapping, full-screen, music, icon, outfits.
+- [First public release](2026-10-29-first-public-release.md): chat removed, cleaner settings, the lollipop bite, privacy.
 
 ## Reference
 

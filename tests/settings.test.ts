@@ -9,11 +9,8 @@ describe('settings schema', () => {
   it('has sensible defaults', () => {
     const s = defaultSettings()
     expect(s.avatar).toMatchObject({ visible: true, scale: 1, opacity: 1, alwaysOnTop: true, interaction: 'smart', renderer: 'auto' })
-    expect(s.integrations.claudeCode).toMatchObject({ enabled: true, port: 47615, chatPermissionMode: 'default', chatSessionId: null })
-    expect(s.integrations.chatBackend).toBe('claudeCode')
-    expect(s.avatar).toMatchObject({ snapToCorners: true, showThoughtBubble: true, danceToMusic: false })
-    expect(s.integrations.anthropic.enabled).toBe(false)
-    expect(s.integrations.anthropic.model).toBe('claude-opus-5-5')
+    expect(s.integrations.claudeCode).toEqual({ enabled: true, port: 47615 })
+    expect(s.avatar).toMatchObject({ snapToCorners: true, showThoughtBubble: true, danceToMusic: false, skin: 'default' })
     expect(s.behavior.launchAtStartup).toBe(false)
   })
 

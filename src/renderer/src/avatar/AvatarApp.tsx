@@ -1,38 +1,21 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { AvatarAnimator } from '@shared/animator'
 import type { AppInfo, CursorUpdate, InstalledModel } from '@shared/ipc'
 import { modelConfigFor, type Settings } from '@shared/settings'
 import type { AvatarSnapshot } from '@shared/stateMachine'
-import type { ExpressionName } from '@shared/live2dParams'
 import { EMOTE_FALLBACK, emoteFor, type EmoteKey } from '@shared/emotes'
 import { skinById } from '@shared/skins'
-import { displayText, textToSpeak } from '@shared/voice'
 import { Icon } from '../common/icons'
 import { Live2DRenderer } from './renderers/live2d'
 import { PlaceholderRenderer } from './renderers/placeholder'
 import type { AvatarRenderer, RendererInfo } from './renderers/types'
-import { SpeechController } from './speech'
 import { MusicListener } from './music'
 
 const api = window.shojo
 
 type LoadState = { phase: 'loading'; message: string } | { phase: 'ready' } | { phase: 'error'; message: string }
 
-interface Bubble {
-  text: string
-  kind: 'status' | 'reply' | 'error'
-  until: number | null
-}
-
 const DRAG_THRESHOLD = 4
-
-/** How replies are spoken: the voice settings, the older "speak replies" switch, or not at all. */
-function voiceFor(s: Settings | null): { engine: 'voicevox' | 'system'; language: 'ja' | 'same'; systemVoice: string; systemPitch: number } | null {
-  if (!s) return null
-  if (s.voice.enabled) return s.voice
-  if (s.integrations.anthropic.speakReplies) return { engine: 'system', language: 'same', systemVoice: s.integrations.anthropic.voiceName ?? '', systemPitch: 1.25 }
-  return null
-}
 const clamp = (v: number, lo = -1, hi = 1): number => Math.min(hi, Math.max(lo, v))
 
 export function AvatarApp(): ReactElement {
@@ -40,18 +23,14 @@ export function AvatarApp(): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<AvatarRenderer | null>(null)
   const animatorRef = useRef(new AvatarAnimator())
-  const speechRef = useRef(new SpeechController())
   const snapshotRef = useRef<AvatarSnapshot | null>(null)
   const settingsRef = useRef<Settings | null>(null)
   const gazeRef = useRef<{ x: number; y: number; at: number } | null>(null)
   const hitRef = useRef(false)
-  const previewRef = useRef<{ name: ExpressionName; until: number } | null>(null)
-  const replyRef = useRef<{ id: string; text: string } | null>(null)
   const musicRef = useRef(new MusicListener())
   const dancingRef = useRef(false)
   /** Test/demo only: a pretend beat (BPM) so dancing can be shown without real audio. */
   const fakeBeatRef = useRef<{ bpm: number; t0: number } | null>(null)
-  const composeRef = useRef<HTMLTextAreaElement>(null)
   /** Which skin the current renderer shows (applied from the animation loop when either changes). */
   const appliedSkin = useRef<{ id: string; renderer: AvatarRenderer | null }>({ id: '', renderer: null })
 
@@ -62,20 +41,12 @@ export function AvatarApp(): ReactElement {
   const [info, setInfo] = useState<RendererInfo | null>(null)
   const [fallbackNote, setFallbackNote] = useState<string | null>(null)
   const [hover, setHover] = useState(false)
-  const [bubble, setBubble] = useState<Bubble | null>(null)
-  const bubbleRef = useRef<HTMLDivElement>(null)
-  const bubbleTextRef = useRef<HTMLDivElement>(null)
-  /** Follow the end of a streaming reply unless you scrolled up to read. */
-  const followRef = useRef(true)
-  const [bubbleHover, setBubbleHover] = useState(false)
-  const [bubbleLong, setBubbleLong] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
-  const [mouthSource, setMouthSource] = useState<string | null>(null)
-  const [composing, setComposing] = useState(false)
-  const [draft, setDraft] = useState('')
   const [emotes, setEmotes] = useState<Record<EmoteKey, string[]> | null>(null)
   const [emoteTick, setEmoteTick] = useState(0)
   const [dancing, setDancing] = useState(false)
+  /** A short note (e.g. music capture failed); fades after a few seconds. */
+  const [notice, setNotice] = useState<string | null>(null)
 
   // ---- bootstrap & subscriptions -------------------------------------------
   useEffect(() => {
@@ -104,86 +75,12 @@ export function AvatarApp(): ReactElement {
       api.on('emotes:changed', setEmotes),
       api.on('avatar:command', (cmd) => {
         if (cmd.type === 'reloadModel') setReloadToken((n) => n + 1)
-        if (cmd.type === 'compose') setComposing(true)
-        if (cmd.type === 'testVoice') {
-          const s = settingsRef.current
-          const voice = voiceFor(s) ?? (s ? s.voice : null)
-          const ja = 'やっほー！クロードちゃんだよ。今日も一緒にがんばろうね！'
-          if (voice) void speakReply(voice.language === 'ja' ? `Hi! I'm Claude-chan.\n[ja] ${ja}` : "Hi! I'm Claude-chan. Let's do our best today!", voice)
-        }
-        if (cmd.type === 'playAudio') void speechRef.current.playAudio(cmd.url)
-        if (cmd.type === 'speakText') {
-          const ok = speechRef.current.speak(cmd.text, settingsRef.current?.integrations.anthropic.voiceName ?? null)
-          if (ok) void api.invoke('state:dispatch', { type: 'speech.start', source: 'manual', lipSync: 'text' })
-        }
-        if (cmd.type === 'previewExpression') previewRef.current = { name: cmd.name as ExpressionName, until: performance.now() + 2500 }
       }),
-      api.on('models:changed', () => setReloadToken((n) => n + 1)),
-      api.on('chat:message', (m) => {
-        if (m.role !== 'assistant') return
-        replyRef.current = { id: m.id, text: m.text }
-        followRef.current = true
-        if (m.error) {
-          setBubble({ text: m.text, kind: 'error', until: Date.now() + 8000 })
-          return
-        }
-        setBubble({ text: m.text, kind: 'reply', until: null })
-        if (!voiceFor(settingsRef.current)) {
-          speechRef.current.beginText()
-          if (m.text) speechRef.current.pushText(m.text)
-        }
-      }),
-      api.on('chat:delta', (d) => {
-        const r = replyRef.current
-        if (!r || r.id !== d.messageId) return
-        r.text += d.text
-        setBubble({ text: r.text, kind: 'reply', until: null })
-        if (!voiceFor(settingsRef.current)) speechRef.current.pushText(d.text)
-      }),
-      api.on('chat:status', (st) => {
-        if (st.phase !== 'idle' && st.phase !== 'error') return
-        const r = replyRef.current
-        if (!r) return
-        const voice = voiceFor(settingsRef.current)
-        if (voice && st.phase === 'idle') void speakReply(r.text, voice)
-        speechRef.current.endText()
-        setBubble((b) => (b && b.kind === 'reply' ? { ...b, until: Date.now() + Math.max(6000, r.text.length * 70) } : b))
-      })
+      api.on('models:changed', () => setReloadToken((n) => n + 1))
     ]
-    /** Say a finished reply: VOICEVOX audio (real lip sync), else the system's voice. */
-    async function speakReply(reply: string, voice: NonNullable<ReturnType<typeof voiceFor>>): Promise<void> {
-      const text = textToSpeak(reply, voice.language)
-      if (!text) return
-      const lang = voice.language === 'ja' ? 'ja-JP' : undefined
-      if (voice.engine === 'voicevox') {
-        const res = await api.invoke('voice:synthesize', text)
-        if (res.url) return speechRef.current.playAudio(res.url)
-        setBubble((b) => b ?? { text: res.error ?? 'VOICEVOX failed', kind: 'error', until: Date.now() + 6000 })
-      }
-      const ok = speechRef.current.speak(text, voice.systemVoice || null, { lang, pitch: voice.systemPitch })
-      if (!ok) {
-        speechRef.current.beginText()
-        speechRef.current.pushText(text)
-        speechRef.current.endText()
-      }
-    }
-    const speech = speechRef.current
-    speech.onSpeechEnd = () => void api.invoke('state:dispatch', { type: 'speech.end', source: 'manual' })
-    speech.onSpeechStart = (mode) => void api.invoke('state:dispatch', { type: 'speech.start', source: 'manual', lipSync: mode })
-    return () => {
-      offs.forEach((off) => off())
-      speech.dispose()
-    }
+    return () => offs.forEach((off) => off())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  // ---- microphone lip sync -------------------------------------------------
-  const micWanted = settings?.avatar.micLipSync ?? false
-  useEffect(() => {
-    void speechRef.current.setMicrophone(micWanted).then((err) => {
-      if (err) setBubble({ text: err, kind: 'error', until: Date.now() + 6000 })
-    })
-  }, [micWanted])
 
   // ---- dance to music ------------------------------------------------------------
   const danceWanted = settings?.avatar.danceToMusic ?? false
@@ -194,7 +91,7 @@ export function AvatarApp(): ReactElement {
       return
     }
     void music.start().then((err) => {
-      if (err) setBubble({ text: err, kind: 'error', until: Date.now() + 9000 })
+      if (err) setNotice(err)
     })
     return () => music.stop()
   }, [danceWanted])
@@ -230,7 +127,7 @@ export function AvatarApp(): ReactElement {
           : null
       if (why) {
         if (rendererPref === 'live2d') {
-          setLoad({ phase: 'error', message: `${why}. Open Settings → Model to set it up.` })
+          setLoad({ phase: 'error', message: `${why}. Open Settings to set it up.` })
           rendererRef.current?.destroy()
           rendererRef.current = null
           return
@@ -271,7 +168,6 @@ export function AvatarApp(): ReactElement {
   useEffect(() => {
     let raf = 0
     let last = performance.now()
-    let lastSource: string | null = null
     let headTop = -1
     let frameNo = 0
     const frame = (now: number): void => {
@@ -289,12 +185,6 @@ export function AvatarApp(): ReactElement {
           headTop = y
           rootRef.current.style.setProperty('--head-top', `${y}px`)
         }
-      }
-      const mouth = speechRef.current.sample(dt)
-      const src = speechRef.current.source
-      if (src !== lastSource) {
-        lastSource = src
-        setMouthSource(src)
       }
       const g = gazeRef.current
       const gaze = s.avatar.eyeTracking && g && now - g.at < 6000 ? { x: g.x, y: g.y } : null
@@ -314,12 +204,10 @@ export function AvatarApp(): ReactElement {
         flash: snap.flash,
         stateAge: (Date.now() - snap.since) / 1000,
         gaze,
-        mouth,
+        mouth: null,
         intensity: s.avatar.motionIntensity,
         music: beat ? { phase: beat.phase, strength: beat.strength } : null
       })
-      const p = previewRef.current
-      if (p && now < p.until) out.expression = p.name
       r.apply(out, dt)
       if (s.avatar.skin !== appliedSkin.current.id || r !== appliedSkin.current.renderer) {
         appliedSkin.current = { id: s.avatar.skin, renderer: r }
@@ -405,68 +293,11 @@ export function AvatarApp(): ReactElement {
   }, [emoteKey, emoteChoices.length])
   const emote = emoteChoices.length ? emoteChoices[emoteTick % emoteChoices.length] : null
 
-  // ---- speech bubble --------------------------------------------------------------
   useEffect(() => {
-    if (!snapshot || !settings) return
-    const show = settings.avatar.showSpeechBubble
-    const thoughts = settings.avatar.showThoughtBubble
-    setBubble((b) => {
-      if (b && (b.kind === 'reply' || b.kind === 'error') && (b.until === null || b.until > Date.now())) return b
-      if (!show) return null
-      // The thought bubble already shows these (errors from the chat itself still get the red bubble).
-      if (thoughts && emoteFor(snapshot)) return null
-      switch (snapshot.state) {
-        case 'thinking':
-        case 'working':
-        case 'waitingApproval':
-          return { text: snapshot.label, kind: 'status', until: null }
-        case 'error':
-          return { text: snapshot.label, kind: 'error', until: Date.now() + 6000 }
-        case 'success':
-          return { text: snapshot.label, kind: 'status', until: Date.now() + 2500 }
-        case 'listening':
-          return { text: snapshot.label, kind: 'status', until: Date.now() + 4000 }
-        default:
-          return snapshot.sleepy ? { text: 'zzz…', kind: 'status', until: null } : null
-      }
-    })
-  }, [snapshot, settings])
-  useEffect(() => {
-    // Never hide a message you are reading (mouse over it); give a few seconds after you leave.
-    if (!bubble?.until || bubbleHover) return
-    const t = window.setTimeout(() => setBubble((b) => (b === bubble ? null : b)), Math.max(4000, bubble.until - Date.now()))
+    if (!notice) return
+    const t = window.setTimeout(() => setNotice(null), 9000)
     return () => window.clearTimeout(t)
-  }, [bubble, bubbleHover])
-
-  // Long messages: if the bubble doesn't fit above her head it grows over her (top of the
-  // window) and scrolls; while a reply streams it follows the newest text.
-  useLayoutEffect(() => {
-    const el = bubbleRef.current
-    const text = bubbleTextRef.current
-    if (!el || !text || !bubble) {
-      setBubbleLong(false)
-      return
-    }
-    const headTop = parseFloat(getComputedStyle(el.parentElement!).getPropertyValue('--head-top')) || window.innerHeight * 0.18
-    setBubbleLong(text.scrollHeight + 40 > headTop - 18)
-    if (followRef.current) text.scrollTop = text.scrollHeight
-  }, [bubble])
-
-  // ---- typing a message into her bubble -------------------------------------------
-  useEffect(() => {
-    if (!composing) return
-    void api.invoke('avatar:focus')
-    const t = window.setTimeout(() => composeRef.current?.focus(), 30)
-    return () => window.clearTimeout(t)
-  }, [composing])
-  const sendDraft = (): void => {
-    const text = draft.trim()
-    if (!text) return
-    setDraft('')
-    setComposing(false)
-    setBubble({ text: '…', kind: 'status', until: null })
-    void api.invoke('chat:send', text)
-  }
+  }, [notice])
 
   // ---- debug hooks for automated tests --------------------------------------------
   useEffect(() => {
@@ -476,7 +307,6 @@ export function AvatarApp(): ReactElement {
       readParam: (id: string) => rendererRef.current?.readParam?.(id),
       snapshot: () => snapshotRef.current,
       hitTest: (x: number, y: number) => rendererRef.current?.hitTest(x, y) ?? false,
-      mouthSource: () => speechRef.current.source,
       meshPoints: () => (rendererRef.current as unknown as { debugMeshPoints?: () => unknown[] })?.debugMeshPoints?.() ?? [],
       /** Show a skin on another model by naming its anchor meshes (tests). */
       trySkin: (id: string, anchors: { hornLeft: string; hornRight: string; neck: string }) =>
@@ -501,85 +331,12 @@ export function AvatarApp(): ReactElement {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onDoubleClick={() => setComposing(true)}
       onContextMenu={(e) => {
         e.preventDefault()
         void api.invoke('avatar:contextMenu')
       }}
     >
-      {composing && (
-        <form
-          className="bubble bubble-compose"
-          data-interactive
-          onSubmit={(e) => {
-            e.preventDefault()
-            sendDraft()
-          }}
-        >
-          <textarea
-            ref={composeRef}
-            value={draft}
-            rows={2}
-            placeholder="Ask Claude…"
-            aria-label="Message to Claude"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                sendDraft()
-              }
-              if (e.key === 'Escape') setComposing(false)
-            }}
-            onBlur={() => {
-              if (!draft.trim()) setComposing(false)
-            }}
-          />
-          <button type="submit" disabled={!draft.trim()} title="Send (Enter)">
-            ➤
-          </button>
-        </form>
-      )}
-
-      {!composing && bubble && s?.showSpeechBubble !== false && (
-        <div
-          ref={bubbleRef}
-          className={`bubble bubble-${bubble.kind} ${bubbleLong ? 'bubble-long' : ''}`}
-          data-interactive
-          onMouseEnter={() => setBubbleHover(true)}
-          onMouseLeave={() => setBubbleHover(false)}
-        >
-          <div
-            ref={bubbleTextRef}
-            className="bubble-text"
-            onScroll={(e) => {
-              const t = e.currentTarget
-              followRef.current = t.scrollTop + t.clientHeight >= t.scrollHeight - 8
-            }}
-          >
-            {bubble.kind === 'reply' ? displayText(bubble.text) : bubble.text}
-          </div>
-          {(bubble.kind === 'reply' || bubble.kind === 'error') && (
-            <div className="bubble-actions">
-              {mouthSource && (
-                <span className="bubble-meta" title="How the mouth is being animated">
-                  {mouthSource === 'audio-file' || mouthSource === 'microphone' ? 'audio lip sync' : 'text-driven mouth'}
-                </span>
-              )}
-              <button title="Reply" onClick={() => setComposing(true)}>
-                Reply
-              </button>
-              <button title="Show the whole conversation in Settings → Chat" onClick={() => void api.invoke('avatar:openPanel', 'chat')}>
-                Open chat
-              </button>
-              <button title="Close" aria-label="Close" onClick={() => setBubble(null)}>
-                ✕
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!composing && !(bubble && (bubble.kind === 'reply' || bubble.kind === 'error')) && emote && (
+      {emote && (
         <div className="thought" data-emote={emoteKey ?? ''} title={snapshot?.label}>
           <div className="thought-cloud">
             {emote.startsWith('shojo://') ? <img src={emote} alt="" draggable={false} /> : <span className="thought-emoji">{emote}</span>}
@@ -589,11 +346,7 @@ export function AvatarApp(): ReactElement {
         </div>
       )}
 
-      {!composing && load.phase === 'ready' && (
-        <button className="chat-bubble-button" data-interactive title="Talk to Claude (double-click her, or Ctrl+Alt+Shift+K)" onClick={() => setComposing(true)}>
-          <Icon name="chat" size={16} />
-        </button>
-      )}
+      {notice && <div className="notice">{notice}</div>}
 
       <div className="stage" ref={stageRef} />
 
@@ -606,16 +359,13 @@ export function AvatarApp(): ReactElement {
       {load.phase === 'error' && (
         <div className="overlay overlay-error" data-interactive>
           <span>{load.message}</span>
-          <button onClick={() => void api.invoke('avatar:openPanel', 'model')}>Open settings</button>
+          <button onClick={() => void api.invoke('avatar:openPanel', 'her')}>Open settings</button>
         </div>
       )}
 
       <div className="toolbar" data-interactive>
-        <button title="Settings (Ctrl+Alt+Shift+S)" onClick={() => void api.invoke('avatar:openPanel', 'appearance')}>
+        <button title="Settings (Ctrl+Alt+Shift+S)" onClick={() => void api.invoke('avatar:openPanel', 'her')}>
           <Icon name="settings" />
-        </button>
-        <button title="Chat (Ctrl+Alt+Shift+K)" onClick={() => void api.invoke('avatar:openPanel', 'chat')}>
-          <Icon name="chat" />
         </button>
         <button
           title="Lock click-through (unlock with Ctrl+Alt+Shift+L or the tray)"

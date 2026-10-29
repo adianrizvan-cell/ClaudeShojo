@@ -1,6 +1,6 @@
 // Records the README media: transparent stills of her states and a demo video, from
-// the real app with a real Live2D model, driven through her chat bubble by a stand-in
-// `claude` that replays a scripted Claude Code session (thinking, Read, Edit, Bash, reply).
+// the real app with a real Live2D model, driven by the same events Claude Code's hooks
+// send (a prompt, thinking, Read, Edit, Bash, a permission request, done, an error).
 //
 //   npm run build
 //   SHOJO_TEST_CORE=…/live2dcubismcore.min.js SHOJO_TEST_MODEL=…/model.model3.json \
@@ -27,35 +27,6 @@ mkdirSync(frames, { recursive: true })
 const tmp = mkdtempSync(join(tmpdir(), 'shojo-demo-'))
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// ---- a scripted Claude Code session (stream-json, as `claude -p` prints it) ----------
-const j = (o) => `printf '%s\\n' '${JSON.stringify(o).replace(/'/g, "'\\''")}'`
-const tool = (id, name, input) => j({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } })
-const done = (id) => j({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id }] } })
-const reply = 'Found it: the rounding was off by one. Fixed, and all 12 tests pass now!'
-const words = reply.split(/(?<= )/)
-const script = [
-  '#!/bin/sh',
-  'cat > /dev/null',
-  j({ type: 'system', subtype: 'init', session_id: 'demo-session' }),
-  j({ type: 'stream_event', event: { type: 'message_start' } }),
-  j({ type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'thinking' } } }),
-  'sleep 3',
-  tool('t1', 'Read', { file_path: '/home/me/app/src/math.test.ts' }),
-  'sleep 2.6',
-  done('t1'),
-  tool('t2', 'Edit', { file_path: '/home/me/app/src/math.ts' }),
-  'sleep 2.6',
-  done('t2'),
-  tool('t3', 'Bash', { command: 'npm test', description: 'Run the tests' }),
-  'sleep 6',
-  done('t3'),
-  j({ type: 'stream_event', event: { type: 'message_start' } }),
-  ...words.flatMap((w) => [j({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: w } } }), 'sleep 0.12']),
-  j({ type: 'result', subtype: 'success', is_error: false, result: reply, session_id: 'demo-session', permission_denials: [] })
-].join('\n')
-const fakeClaude = join(tmp, 'claude')
-writeFileSync(fakeClaude, script + '\n', { mode: 0o755 })
-
 // ---- launch ----------------------------------------------------------------------------
 const env = {
   ...process.env,
@@ -70,16 +41,13 @@ const app = await electron.launch({ args, env, cwd: root, timeout: 60_000 })
 const avatar = await app.firstWindow()
 await avatar.waitForSelector('.avatar-root[data-load="ready"]', { timeout: 30_000 })
 await app.evaluate(
-  (_e, { core, model, cliPath }) => {
+  (_e, { core, model }) => {
     const s = globalThis.__shojo
     s.library.importCore(core)
     const m = s.library.importModel(model)
-    s.store.update({
-      avatar: { activeModelId: m.id, renderer: 'live2d', scale: 1.5, eyeTracking: false, showThoughtBubble: true, snapToCorners: false },
-      integrations: { chatBackend: 'claudeCode', claudeCode: { cliPath, chatSessionId: null } }
-    })
+    s.store.update({ avatar: { activeModelId: m.id, renderer: 'live2d', scale: 1.5, eyeTracking: false, showThoughtBubble: true, snapToCorners: false } })
   },
-  { core, model, cliPath: fakeClaude }
+  { core, model }
 )
 await avatar.waitForSelector('.avatar-root[data-renderer="live2d"][data-load="ready"]', { timeout: 60_000 })
 await sleep(2500)
@@ -114,40 +82,33 @@ const waitFor = async (sel, ms = 15_000) => {
 await sleep(2500)
 await still('idle')
 
-await avatar.click('.chat-bubble-button')
-await avatar.waitForSelector('.bubble-compose textarea')
-for (const ch of 'Can you fix the failing test?') {
-  await avatar.type('.bubble-compose textarea', ch)
-  await sleep(45)
-}
-await sleep(600)
-await still('chat')
-await avatar.press('.bubble-compose textarea', 'Enter')
-
+const cc = (ev) => machine({ source: 'claude-code', sessionId: 'demo', ...ev })
+await cc({ type: 'prompt.submitted' })
 await waitFor('.thought[data-emote="thinking"]')
+await sleep(1800)
 await still('thinking')
+await cc({ type: 'tool.start', tool: 'Read', detail: 'math.test.ts' })
 await waitFor('.thought[data-emote="reading"]')
+await sleep(1200)
 await still('reading')
+await cc({ type: 'tool.end', tool: 'Read', ok: true })
+await cc({ type: 'tool.start', tool: 'Edit', detail: 'math.ts' })
 await waitFor('.thought[data-emote="editing"]')
+await sleep(1200)
 await still('editing')
-await waitFor('.thought[data-emote="running"]')
-await still('running')
-// Claude Code asks before running the command: she waits for you.
-await machine({ type: 'permission.request', source: 'claude-code', sessionId: 'shojo-chat', tool: 'Bash' })
+await cc({ type: 'tool.end', tool: 'Edit', ok: true })
+// Claude Code asks before running the tests: she waits for you.
+await cc({ type: 'permission.request', tool: 'Bash' })
 await waitFor('.thought[data-emote="waiting"]')
+await sleep(1200)
 await still('waiting')
-await sleep(1200)
-await machine({ type: 'permission.resolved', source: 'claude-code', sessionId: 'shojo-chat', granted: true })
-await waitFor('.bubble-reply:has-text("pass now")', 20_000)
-await sleep(600)
-await still('speaking')
-await machine({ type: 'speech.end', source: 'claude-code', sessionId: 'shojo-chat' })
-// The reply stays up a few seconds; then another Claude Code session (a terminal, via
-// the hooks) finishes its turn: done.
-await avatar.waitForSelector('.bubble-reply', { state: 'detached', timeout: 20_000 })
-await machine({ type: 'prompt.submitted', source: 'claude-code', sessionId: 'terminal' })
-await sleep(1200)
-await machine({ type: 'turn.complete', source: 'claude-code', sessionId: 'terminal' })
+await cc({ type: 'permission.resolved', granted: true })
+await cc({ type: 'tool.start', tool: 'Bash', detail: 'npm test' })
+await waitFor('.thought[data-emote="running"]')
+await sleep(2000)
+await still('running')
+await cc({ type: 'tool.end', tool: 'Bash', ok: true })
+await cc({ type: 'turn.complete' })
 await waitFor('.thought[data-emote="success"]')
 await still('success')
 await sleep(1500)
@@ -186,6 +147,13 @@ await machine({ type: 'tool.start', source: 'claude-code', sessionId: 'skin', to
 await waitFor('.thought[data-emote="editing"]')
 await sleep(800)
 await still('skin-working')
+await sleep(2000)
+// A task done: she bites her lollipop, and the bite fades away a second later.
+await machine({ type: 'turn.complete', source: 'claude-code', sessionId: 'skin' })
+await sleep(450)
+await still('skin-bite')
+await sleep(700)
+await still('skin-bitten')
 await sleep(2500)
 await machine({ type: 'reset', source: 'manual' })
 await sleep(1000)

@@ -36,25 +36,7 @@ export interface ClaudeCodeStatus {
   eventsReceived: number
 }
 
-export interface ApiKeyStatus {
-  configured: boolean
-  source: 'stored' | 'environment' | 'session' | null
-  encryptionAvailable: boolean
-}
 
-export type ChatRole = 'user' | 'assistant'
-export interface ChatMessage {
-  id: string
-  role: ChatRole
-  text: string
-  error?: boolean
-}
-
-export type ChatStatus =
-  | { phase: 'idle' }
-  | { phase: 'waiting' }
-  | { phase: 'streaming'; messageId: string }
-  | { phase: 'error'; message: string }
 
 export interface CursorUpdate {
   /** Cursor position relative to the avatar window's top-left, in DIP. */
@@ -78,12 +60,7 @@ export interface AppInfo {
 }
 
 export type AvatarCommand =
-  | { type: 'playAudio'; url: string }
-  | { type: 'speakText'; text: string }
-  | { type: 'previewExpression'; name: string }
   | { type: 'reloadModel' }
-  | { type: 'compose' }
-  | { type: 'testVoice' }
 
 /** Request/response channels (renderer → main, via ipcRenderer.invoke). */
 export interface InvokeMap {
@@ -102,35 +79,16 @@ export interface InvokeMap {
   'avatar:focus': { args: []; result: void }
   'avatar:command': { args: [cmd: AvatarCommand]; result: void }
   'models:list': { args: []; result: InstalledModel[] }
-  'models:import': { args: [model3Path?: string]; result: { model?: InstalledModel; error?: string; canceled?: boolean } }
-  'models:remove': { args: [id: string]; result: InstalledModel[] }
-  'models:setActive': { args: [id: string | null]; result: Settings }
   'core:status': { args: []; result: CubismCoreStatus }
-  'core:import': { args: [filePath?: string]; result: { status?: CubismCoreStatus; error?: string; canceled?: boolean } }
-  'core:remove': { args: []; result: CubismCoreStatus }
   'claudeCode:status': { args: []; result: ClaudeCodeStatus }
   'claudeCode:install': { args: []; result: { status: ClaudeCodeStatus; backupPath?: string; error?: string } }
   'claudeCode:uninstall': { args: []; result: { status: ClaudeCodeStatus; error?: string } }
   'claudeCode:selfTest': { args: []; result: { ok: boolean; message: string } }
-  'chat:send': { args: [text: string]; result: void }
-  'chat:cancel': { args: []; result: void }
-  'chat:reset': { args: []; result: void }
-  'chat:history': { args: []; result: { messages: ChatMessage[]; status: ChatStatus } }
-  'claudeCode:chatInfo': { args: []; result: { cliPath: string | null; cwd: string; sessionId: string | null; updatedAt: number | null } }
-  'claudeCode:openInTerminal': { args: []; result: { error?: string } }
-  'app:pickFolder': { args: []; result: string | null }
-  'voice:status': { args: []; result: { voicevox: string | null } }
-  'voice:styles': { args: []; result: { styles: Array<{ id: number; name: string }>; error?: string } }
-  'voice:synthesize': { args: [text: string]; result: { url?: string; error?: string } }
   'emotes:list': { args: []; result: Record<EmoteKey, string[]> }
   'emotes:openFolder': { args: []; result: void }
-  'apiKey:status': { args: []; result: ApiKeyStatus }
-  'apiKey:set': { args: [key: string, persist: boolean]; result: ApiKeyStatus }
-  'apiKey:clear': { args: []; result: ApiKeyStatus }
   'app:info': { args: []; result: AppInfo }
   'app:openExternal': { args: [url: string]; result: void }
   'app:openUserData': { args: []; result: void }
-  'app:pickAudioFile': { args: []; result: string | null }
   'app:quit': { args: []; result: void }
 }
 
@@ -139,9 +97,6 @@ export interface EventMap {
   'state:changed': AvatarSnapshot
   'settings:changed': Settings
   'cursor:update': CursorUpdate
-  'chat:message': ChatMessage
-  'chat:delta': { messageId: string; text: string }
-  'chat:status': ChatStatus
   'avatar:command': AvatarCommand
   'models:changed': InstalledModel[]
   'avatar:visibility': boolean
@@ -168,35 +123,16 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'avatar:focus',
   'avatar:command',
   'models:list',
-  'models:import',
-  'models:remove',
-  'models:setActive',
   'core:status',
-  'core:import',
-  'core:remove',
   'claudeCode:status',
   'claudeCode:install',
   'claudeCode:uninstall',
   'claudeCode:selfTest',
-  'chat:send',
-  'chat:cancel',
-  'chat:reset',
-  'chat:history',
-  'claudeCode:chatInfo',
-  'claudeCode:openInTerminal',
-  'app:pickFolder',
-  'voice:status',
-  'voice:styles',
-  'voice:synthesize',
   'emotes:list',
   'emotes:openFolder',
-  'apiKey:status',
-  'apiKey:set',
-  'apiKey:clear',
   'app:info',
   'app:openExternal',
   'app:openUserData',
-  'app:pickAudioFile',
   'app:quit'
 ]
 
@@ -204,9 +140,6 @@ export const EVENT_CHANNELS: readonly EventChannel[] = [
   'state:changed',
   'settings:changed',
   'cursor:update',
-  'chat:message',
-  'chat:delta',
-  'chat:status',
   'avatar:command',
   'models:changed',
   'avatar:visibility',

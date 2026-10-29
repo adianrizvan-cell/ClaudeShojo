@@ -1,8 +1,9 @@
 """Accessories for her "Propeller cap & lollipop" skin, from the photos in art/skins/propeller/.
 
 Cuts each object out of its plain background, adds a thin dark outline so it sits
-with her line art, splits the propeller off the cap (it spins in the app), and writes
-resources/skins/propeller/{cap,propeller,lollipop}.png plus skin.json (sizes, pivots).
+with her line art, splits the propeller off the cap (it spins in the app), makes a bitten copy of the
+lollipop (she takes a bite when a task succeeds), and writes
+resources/skins/propeller/{cap,propeller,lollipop,lollipop_bitten}.png plus skin.json.
 
     python3 tools/art-pipeline/scripts/make_skin.py
 """
@@ -66,6 +67,31 @@ def save(rgba: np.ndarray, name: str, scale: float) -> Image.Image:
     return im
 
 
+def bite(rgba: np.ndarray) -> np.ndarray:
+    """The lollipop with a scalloped bite out of the candy's upper left (towards her mouth)."""
+    a = rgba[..., 3] > 128
+    h, w = a.shape
+    # The candy is the rows wider than the stick; fit a circle to them.
+    widths = a.sum(1)
+    candy = a & (widths > widths.max() * 0.25)[:, None]
+    ys, xs = np.nonzero(candy)
+    cy, cx = ys.mean(), xs.mean()
+    r = (xs.max() - xs.min() + ys.max() - ys.min()) / 4
+    yy, xx = np.mgrid[:h, :w]
+    hole = np.zeros_like(a)
+    for deg, dist, rad in ((200, 0.98, 0.24), (178, 1.02, 0.2), (222, 1.0, 0.19)):
+        t = np.radians(deg)
+        bx, by = cx + np.cos(t) * r * dist, cy + np.sin(t) * r * dist
+        hole |= (xx - bx) ** 2 + (yy - by) ** 2 <= (r * rad) ** 2
+    out = rgba.copy()
+    out[hole, 3] = 0
+    # Ink along the new edge so the bite reads like her line art.
+    edge = ndi.binary_dilation(hole, disk(max(3, round(r * 0.03)))) & ~hole & (rgba[..., 3] > 0)
+    out[edge, :3] = INK.astype(np.uint8)
+    out[edge, 3] = 255
+    return out
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     # --- cap + propeller ---------------------------------------------------------
@@ -87,7 +113,9 @@ def main() -> None:
     lol = np.asarray(Image.open(SRC / "lollipop.png").convert("RGB"))
     la = cut(lol, max_sat=18, min_val=200)
     lrgba, _ = crop(outline(lol, la, 3))
-    lim = save(lrgba, "lollipop.png", 360 / lrgba.shape[0])
+    lscale = 480 / lrgba.shape[0]
+    lim = save(lrgba, "lollipop.png", lscale)
+    save(bite(lrgba), "lollipop_bitten.png", lscale)
     meta = {
         "cap": {"file": "cap.png", "size": [round(full.shape[1] * scale), round(full.shape[0] * scale)]},
         "propeller": {"file": "propeller.png", "pivotX": round(stem_x / full.shape[1], 4)},

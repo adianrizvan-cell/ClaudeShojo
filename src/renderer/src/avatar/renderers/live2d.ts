@@ -1,7 +1,7 @@
 import type { AnimatorOutput } from '@shared/animator'
 import { autoMapExpressions, cubismIdFor, LOGICAL_PARAMS, type ExpressionName, type LogicalParam } from '@shared/live2dParams'
 import { patchRenderOrders } from '@shared/renderOrders'
-import { ANCHOR_MESHES, centroid, headFrame, place, spinRate, type Accessory, type Skin } from '@shared/skins'
+import { ANCHOR_MESHES, bitePose, centroid, headFrame, MOUTH_MESH, place, spinRate, type Accessory, type Skin } from '@shared/skins'
 import type { ModelConfig } from '@shared/settings'
 import type { AvatarState } from '@shared/stateMachine'
 import type { AvatarRenderer, RendererInfo } from './types'
@@ -51,7 +51,8 @@ interface SpriteLike {
   scale: { set(x: number, y?: number): void }
   rotation: number
   visible: boolean
-  texture: { width: number; baseTexture: { valid: boolean } }
+  alpha: number
+  texture: { width: number; height: number; baseTexture: { valid: boolean } }
   destroy(): void
 }
 interface ContainerLike {
@@ -120,7 +121,9 @@ export class Live2DRenderer implements AvatarRenderer {
   private readonly pixel = new Uint8Array(4)
   private pixi: PixiLike | null = null
   private skinLayer: ContainerLike | null = null
-  private skinSprites: Array<{ acc: Accessory; sprite: SpriteLike }> = []
+  private skinSprites: Array<{ acc: Accessory; sprite: SpriteLike; bitten: SpriteLike | null }> = []
+  /** When (skin time) her last success bite started. */
+  private biteStart: number | null = null
   private skinTime = 0
   private spinPhase = 0
   private state: AvatarState = 'idle'
@@ -280,8 +283,7 @@ export class Live2DRenderer implements AvatarRenderer {
   /** Show a skin's accessories (none for the default skin, or if the model lacks the anchor meshes). */
   setSkin(skin: Skin, baseUrl: string, anchors: typeof ANCHOR_MESHES = ANCHOR_MESHES): void {
     this.anchors = anchors
-    for (const { sprite } of this.skinSprites) sprite.destroy()
-    this.skinSprites = []
+    this.destroySkinSprites()
     this.skinLayer?.removeChildren()
     const internal = this.model?.internalModel
     if (!this.pixi || !this.skinLayer || !internal || !skin.accessories.length) return
@@ -290,13 +292,28 @@ export class Live2DRenderer implements AvatarRenderer {
       console.info(`[skin] ${skin.name} needs the meshes ${ids.join(', ')}, which this model doesn't have`)
       return
     }
-    for (const acc of skin.accessories) {
-      const sprite = this.pixi.Sprite.from(`${baseUrl}/${acc.file}`)
+    const make = (acc: Accessory, file: string): SpriteLike => {
+      const sprite = this.pixi!.Sprite.from(`${baseUrl}/${file}`)
       sprite.anchor.set(acc.pivot[0], acc.pivot[1])
       sprite.visible = false
-      this.skinLayer.addChild(sprite)
-      this.skinSprites.push({ acc, sprite })
+      return sprite
     }
+    for (const acc of skin.accessories) {
+      // The bitten copy sits under the whole one, which fades out and back in over it.
+      const bitten = acc.bite ? make(acc, acc.bite.file) : null
+      if (bitten) this.skinLayer.addChild(bitten)
+      const sprite = make(acc, acc.file)
+      this.skinLayer.addChild(sprite)
+      this.skinSprites.push({ acc, sprite, bitten })
+    }
+  }
+
+  private destroySkinSprites(): void {
+    for (const { sprite, bitten } of this.skinSprites) {
+      sprite.destroy()
+      bitten?.destroy()
+    }
+    this.skinSprites = []
   }
 
   /** Move the accessories with the model: horns give the head frame, the neck the body. */
@@ -313,16 +330,41 @@ export class Live2DRenderer implements AvatarRenderer {
     const head = headFrame(toScreen(this.anchors.hornLeft), toScreen(this.anchors.hornRight))
     const neck = toScreen(this.anchors.neck)
     const body = { x: neck.x, y: neck.y, unit: head.unit, angle: 0 }
-    for (const { acc, sprite } of this.skinSprites) {
+    const bite = this.biteStart === null ? null : bitePose(this.skinTime - this.biteStart)
+    if (!bite) this.biteStart = null
+    const mouth = bite && internal.getDrawableIndex(MOUTH_MESH) >= 0 ? toScreen(MOUTH_MESH) : null
+    for (const { acc, sprite, bitten } of this.skinSprites) {
       if (!sprite.texture.baseTexture.valid || !sprite.texture.width) continue
       const p = place(acc, acc.anchor === 'head' ? head : body)
       const k = p.width / sprite.texture.width
       const sway = acc.sway ? ((acc.sway * Math.PI) / 180) * Math.sin(this.skinTime * 1.7) : 0
-      sprite.position.set(p.x, p.y)
-      sprite.rotation = p.rotation + sway
+      let { x, y } = p
+      let rotation = p.rotation + sway
+      const biting = !!(bite && acc.bite && bitten)
+      if (biting && bite!.reach > 0) {
+        rotation -= 0.25 * bite!.reach
+        if (mouth) {
+          // Bring the bitten spot of the image to her mouth.
+          const w = sprite.texture.width * k
+          const h = sprite.texture.height * k
+          const ox = (acc.bite!.at[0] - acc.pivot[0]) * w
+          const oy = (acc.bite!.at[1] - acc.pivot[1]) * h
+          const c = Math.cos(rotation)
+          const s = Math.sin(rotation)
+          x += (mouth.x - (p.x + ox * c - oy * s)) * bite!.reach
+          y += (mouth.y - (p.y + ox * s + oy * c)) * bite!.reach
+        }
+      }
       // A spinning propeller seen from the front: its width follows the cosine of the turn.
-      sprite.scale.set(acc.spin ? k * Math.cos(this.spinPhase * 2 * Math.PI) : k, k)
+      const sx = acc.spin ? k * Math.cos(this.spinPhase * 2 * Math.PI) : k
+      for (const sp of bitten ? [sprite, bitten] : [sprite]) {
+        sp.position.set(x, y)
+        sp.rotation = rotation
+        sp.scale.set(sx, k)
+      }
       sprite.visible = true
+      sprite.alpha = biting ? bite!.whole : 1
+      if (bitten) bitten.visible = biting
     }
   }
 
@@ -340,6 +382,8 @@ export class Live2DRenderer implements AvatarRenderer {
   }
 
   onStateChange(state: AvatarState, flash: string | null): void {
+    // A task went well: she takes a bite of her lollipop (if she's holding one).
+    if (state === 'success' && this.state !== 'success' && this.skinSprites.some((s) => s.bitten)) this.biteStart = this.skinTime
     this.state = state
     if (!this.model) return
     const ref = this.config.motionMap[state]
@@ -385,8 +429,7 @@ export class Live2DRenderer implements AvatarRenderer {
   }
 
   destroy(): void {
-    for (const { sprite } of this.skinSprites) sprite.destroy()
-    this.skinSprites = []
+    this.destroySkinSprites()
     try {
       this.model?.destroy({ children: true })
       this.app?.destroy(false, { children: true })

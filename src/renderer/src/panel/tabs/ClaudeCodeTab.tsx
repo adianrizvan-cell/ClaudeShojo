@@ -7,9 +7,9 @@ import { Notice, Row, Section, StatusDot, Toggle } from '../ui'
 const api = window.shojo
 
 function ago(t: number | null): string {
-  if (!t) return 'never'
+  if (!t) return 'nothing yet'
   const s = Math.round((Date.now() - t) / 1000)
-  return s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`
+  return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`
 }
 
 export function ClaudeCodeTab(): ReactElement {
@@ -26,84 +26,38 @@ export function ClaudeCodeTab(): ReactElement {
     return () => clearInterval(t)
   }, [refresh])
 
-  if (!settings || !status) return <p>Loading…</p>
+  if (!settings || !status) return <p className="muted">Loading…</p>
   const cc = settings.integrations.claudeCode
+  const connected = cc.enabled && status.bridgeRunning && status.userHooksInstalled
 
   const manualSnippet = JSON.stringify(
-    {
-      hooks: Object.fromEntries(
-        CLAUDE_CODE_HOOK_EVENTS.map((e) => [e, [hookEntryFor(e, status.hookCommand)]])
-      )
-    },
+    { hooks: Object.fromEntries(CLAUDE_CODE_HOOK_EVENTS.map((e) => [e, [hookEntryFor(e, status.hookCommand)]])) },
     null,
     2
   )
 
+  const install = async (): Promise<void> => {
+    if (!cc.enabled) await update({ integrations: { claudeCode: { enabled: true } } })
+    const r = await api.invoke('claudeCode:install')
+    setStatus(r.status)
+    setMsg(r.error ? { kind: 'error', text: r.error } : { kind: 'ok', text: 'Connected. Start a new Claude Code session and she’ll follow along.' })
+  }
+
   return (
     <>
-      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
-      <Section title="Connection">
-        <Row label="Enable Claude Code integration" hint="Runs a local endpoint on 127.0.0.1 that only accepts events from the hook script.">
-          <Toggle checked={cc.enabled} onChange={(enabled) => void update({ integrations: { claudeCode: { enabled } } })} label="Enable" />
-        </Row>
-        <div className="status-grid">
-          <div className="status-card">
-            <small>Local bridge</small>
-            <strong className="inline-row">
-              <StatusDot ok={status.bridgeRunning} /> {status.bridgeRunning ? `listening on ${status.port}` : 'stopped'}
-            </strong>
-            {status.bridgeError && <small className="warn-text">{status.bridgeError}</small>}
-          </div>
-          <div className="status-card">
-            <small>Hooks in ~/.claude/settings.json</small>
-            <strong className="inline-row">
-              <StatusDot ok={status.userHooksInstalled} warn={!status.userHooksInstalled} /> {status.userHooksInstalled ? `${status.installedEvents.length} events` : 'not installed'}
-            </strong>
-          </div>
-          <div className="status-card">
-            <small>Events received</small>
-            <strong>{status.eventsReceived}</strong>
-            <small>last: {ago(status.lastEventAt)}</small>
-          </div>
+      <section className={`hero ${connected ? 'is-on' : ''}`}>
+        <div>
+          <h2>{connected ? 'She’s watching Claude Code' : 'Connect Claude Code'}</h2>
+          <p>
+            {connected
+              ? `Last heard from Claude Code ${ago(status.lastEventAt)}.`
+              : 'Adds small hooks to Claude Code so she can see when it thinks, uses tools, waits for you and finishes. They never block or change Claude Code.'}
+          </p>
         </div>
-        <Row label="Port" hint="Change only if 47615 is taken. The hook script finds the port automatically.">
-          <input
-            className="input input-narrow"
-            type="number"
-            min={1024}
-            max={65535}
-            defaultValue={cc.port}
-            onBlur={(e) => void update({ integrations: { claudeCode: { port: Number(e.target.value) } } })}
-          />
-        </Row>
-      </Section>
-
-      <Section title="Hooks">
-        <p className="muted">
-          Installs <b>asynchronous</b> command hooks (Stop/StopFailure run synchronously but print nothing and exit 0 within 1.5 s), so Claude Code is never blocked or changed —
-          they only report what Claude is doing. A timestamped backup of your settings file is made first and only Claude Shojo’s own entries are ever modified.
-        </p>
         <div className="inline-row">
-          <button
-            className="btn btn-primary"
-            onClick={async () => {
-              const r = await api.invoke('claudeCode:install')
-              setStatus(r.status)
-              setMsg(r.error ? { kind: 'error', text: r.error } : { kind: 'ok', text: `Hooks installed.${r.backupPath ? ` Backup: ${r.backupPath}` : ''} Start a new Claude Code session to pick them up.` })
-            }}
-          >
-            {status.userHooksInstalled ? 'Reinstall hooks' : 'Install hooks'}
-          </button>
-          {status.userHooksInstalled && (
-            <button
-              className="btn"
-              onClick={async () => {
-                const r = await api.invoke('claudeCode:uninstall')
-                setStatus(r.status)
-                setMsg(r.error ? { kind: 'error', text: r.error } : { kind: 'ok', text: 'Hooks removed.' })
-              }}
-            >
-              Uninstall
+          {!connected && (
+            <button className="btn btn-primary" onClick={() => void install()}>
+              Connect
             </button>
           )}
           <button
@@ -116,40 +70,74 @@ export function ClaudeCodeTab(): ReactElement {
               setMsg({ kind: r.ok ? 'ok' : 'error', text: r.message })
             }}
           >
-            {testing ? 'Testing…' : 'Run self-test'}
+            {testing ? 'Testing…' : 'Test it'}
           </button>
         </div>
-        <Row label="Hook command" hint={status.runtime === 'node' ? 'Uses Node.js from your PATH.' : 'Node.js not found on PATH: uses this app’s Electron binary as Node.'}>
-          <code className="code-line">{status.hookCommand}</code>
+      </section>
+      {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+
+      <Section title="Status">
+        <ul className="checks">
+          <li>
+            <StatusDot ok={status.userHooksInstalled} warn={!status.userHooksInstalled} />
+            Hooks {status.userHooksInstalled ? 'installed' : 'not installed'}
+          </li>
+          <li>
+            <StatusDot ok={status.bridgeRunning} warn={!status.bridgeRunning} />
+            {status.bridgeRunning ? 'Listening' : 'Not listening'}
+            {status.bridgeError && <small className="warn-text"> · {status.bridgeError}</small>}
+          </li>
+          <li>
+            <StatusDot ok={status.eventsReceived > 0} />
+            {status.eventsReceived} {status.eventsReceived === 1 ? 'event' : 'events'} this session
+          </li>
+        </ul>
+      </Section>
+
+      <details className="advanced">
+        <summary>Advanced</summary>
+        <Row label="Listen for Claude Code" hint="A local endpoint on 127.0.0.1 that only the hook script talks to.">
+          <Toggle checked={cc.enabled} onChange={(enabled) => void update({ integrations: { claudeCode: { enabled } } })} label="Listen for Claude Code" />
+        </Row>
+        <Row label="Port" hint="Change only if 47615 is taken.">
+          <input
+            className="input input-narrow"
+            type="number"
+            min={1024}
+            max={65535}
+            defaultValue={cc.port}
+            aria-label="Port"
+            onBlur={(e) => void update({ integrations: { claudeCode: { port: Number(e.target.value) } } })}
+          />
         </Row>
         <Row label="Settings file">
           <code className="code-line">{status.settingsPath}</code>
         </Row>
-        <details>
-          <summary>Manual setup / project-level hooks</summary>
-          <p className="muted">
-            Paste into <code>~/.claude/settings.json</code> or a project’s <code>.claude/settings.json</code> (merge with any existing <code>hooks</code>). The hook script must exist at the path above —
-            “Install hooks” copies it there.
-          </p>
-          <pre className="code-block">{manualSnippet}</pre>
+        <Row label="Hook command">
+          <code className="code-line">{status.hookCommand}</code>
+        </Row>
+        <p className="muted">
+          For a single project, paste this into its <code>.claude/settings.json</code>:
+        </p>
+        <pre className="code-block">{manualSnippet}</pre>
+        <div className="inline-row">
           <button className="btn btn-small" onClick={() => void navigator.clipboard.writeText(manualSnippet)}>
             Copy
           </button>
-        </details>
-      </Section>
-
-      <Section title="What the avatar shows">
-        <ul className="mapping-list">
-          <li><b>UserPromptSubmit</b> → thinking</li>
-          <li><b>PreToolUse</b> → working (tool name + short detail)</li>
-          <li><b>PermissionRequest</b> / permission notification → waiting for approval</li>
-          <li><b>PostToolUseFailure</b> → a brief “oops” face</li>
-          <li><b>Stop</b> → success, then waiting for you</li>
-          <li><b>StopFailure</b> → error</li>
-          <li><b>SessionStart / SessionEnd</b> → session tracking (several terminals are combined; approvals take priority)</li>
-        </ul>
-        <Notice>Claude Shojo only sees what Claude Code’s documented hooks report. It has no access to the Claude desktop app’s internal state.</Notice>
-      </Section>
+          {status.userHooksInstalled && (
+            <button
+              className="btn btn-small btn-ghost"
+              onClick={async () => {
+                const r = await api.invoke('claudeCode:uninstall')
+                setStatus(r.status)
+                setMsg(r.error ? { kind: 'error', text: r.error } : { kind: 'ok', text: 'Hooks removed.' })
+              }}
+            >
+              Remove hooks
+            </button>
+          )}
+        </div>
+      </details>
     </>
   )
 }

@@ -1,11 +1,11 @@
 :root {
-  --coral: #e8734a;
-  --coral-soft: #ffb38a;
-  --plum: #3b2250;
-  --plum-deep: #24152f;
-  --cream: #fff6ea;
-  --violet: #8e5bd6;
-  font-family: 'Segoe UI', system-ui, -apple-system, 'Noto Sans', sans-serif;
+  /* From her sticker: line-art ink, white sticker border, hair orange, cap colours. */
+  --ink: #2e2236;
+  --sticker: #ffffff;
+  --orange: #f08a3c;
+  --red: #e0352b;
+  --purple: #8c5bc9;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 html,
@@ -26,7 +26,7 @@ body.avatar-body,
   cursor: default;
 }
 
-/* The character occupies the lower part; the top is headroom for the speech bubble. */
+/* The character occupies the lower part; the top is headroom for the thought bubble. */
 .stage {
   position: absolute;
   inset: 18% 0 0 0;
@@ -44,110 +44,6 @@ body.avatar-body,
 
 .placeholder-svg #character {
   cursor: grab;
-}
-
-/* ---- Speech bubble ---- */
-.bubble {
-  position: absolute;
-  /* anchored above her head (--head-top is set by the renderer), never off the top */
-  bottom: min(calc(100% - var(--head-top, 18%) + 12px), calc(100% - 96px));
-  left: 50%;
-  transform: translateX(-50%);
-  /* max-content: a centred absolute box would otherwise only get half the width to wrap in */
-  width: max-content;
-  max-width: calc(100% - 28px);
-  min-width: 64px;
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: rgba(255, 249, 241, 0.96);
-  color: var(--plum);
-  border: 2px solid var(--coral-soft);
-  box-shadow: 0 4px 14px rgba(59, 34, 80, 0.18);
-  font-size: 13px;
-  line-height: 1.35;
-  text-align: center;
-  animation: pop 0.22s ease-out;
-  z-index: 3;
-}
-.bubble::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -9px;
-  width: 14px;
-  height: 14px;
-  background: inherit;
-  border-right: 2px solid var(--coral-soft);
-  border-bottom: 2px solid var(--coral-soft);
-  transform: translateX(-50%) rotate(45deg);
-}
-.bubble-text {
-  /* the whole message, scrolling when it is long (never cut off) */
-  max-height: max(60px, calc(var(--head-top, 18%) - 70px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  white-space: pre-wrap;
-  word-break: break-word;
-  user-select: text;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(232, 115, 74, 0.5) transparent;
-}
-/* Too long for the space above her head: the bubble moves up and grows over her. */
-.bubble-long {
-  bottom: auto;
-  top: 6px;
-  z-index: 5;
-}
-.bubble-long::after {
-  display: none;
-}
-.bubble-long .bubble-text {
-  max-height: calc(100vh - 80px);
-}
-.bubble-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: 6px;
-}
-.bubble-actions .bubble-meta {
-  margin: 0 auto 0 0;
-  white-space: nowrap;
-}
-.bubble-actions button {
-  white-space: nowrap;
-  border: none;
-  border-radius: 99px;
-  padding: 2px 8px;
-  font: inherit;
-  font-size: 11px;
-  color: var(--plum);
-  background: rgba(232, 115, 74, 0.14);
-  cursor: pointer;
-}
-.bubble-actions button:hover {
-  background: rgba(232, 115, 74, 0.3);
-}
-.bubble-reply {
-  text-align: left;
-}
-.bubble-error {
-  border-color: #ff8f8f;
-  color: #7a1f2b;
-}
-.bubble-meta {
-  margin-top: 3px;
-  font-size: 10px;
-  letter-spacing: 0.02em;
-  opacity: 0.55;
-  text-transform: lowercase;
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(4px) scale(0.96);
-  }
 }
 
 /* ---- Hover toolbar ---- */
@@ -175,23 +71,40 @@ body.avatar-body,
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
-  background: rgba(59, 34, 80, 0.82);
-  color: #fff4ea;
+  border: 2px solid var(--ink);
+  background: var(--sticker);
+  color: var(--ink);
   display: grid;
   place-items: center;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(36, 21, 47, 0.3);
+  box-shadow: 0 2px 0 var(--ink);
   transition:
     background 0.15s,
     transform 0.15s;
 }
 .toolbar button:hover {
-  background: var(--coral);
+  background: var(--orange);
   transform: scale(1.08);
 }
 .toolbar button.danger:hover {
-  background: #c8434f;
+  background: var(--red);
+  color: #fff;
+}
+
+/* ---- Short notes (e.g. music capture failed): never take clicks ---- */
+.notice {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--sticker);
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: 12px;
+  pointer-events: none;
+  z-index: 4;
 }
 
 /* ---- Badges, overlays ---- */
@@ -209,12 +122,12 @@ body.avatar-body,
   font-size: 10px;
   padding: 2px 8px;
   border-radius: 99px;
-  background: rgba(36, 21, 47, 0.75);
-  color: #fff4ea;
+  background: rgba(46, 34, 54, 0.8);
+  color: #fff;
   width: fit-content;
 }
 .badge-warn {
-  background: rgba(232, 115, 74, 0.9);
+  background: var(--orange);
 }
 
 .overlay {
@@ -226,8 +139,8 @@ body.avatar-body,
   gap: 10px;
   padding: 14px;
   border-radius: 14px;
-  background: rgba(36, 21, 47, 0.78);
-  color: #fff4ea;
+  background: rgba(46, 34, 54, 0.85);
+  color: #fff;
   font-size: 12.5px;
   text-align: center;
   z-index: 5;
@@ -236,8 +149,9 @@ body.avatar-body,
   border: none;
   border-radius: 99px;
   padding: 6px 14px;
-  background: var(--coral);
-  color: white;
+  background: var(--orange);
+  color: var(--ink);
+  font-weight: 700;
   cursor: pointer;
 }
 .spinner {
@@ -245,7 +159,7 @@ body.avatar-body,
   height: 22px;
   border-radius: 50%;
   border: 3px solid rgba(255, 255, 255, 0.25);
-  border-top-color: var(--coral-soft);
+  border-top-color: var(--orange);
   animation: spin 0.9s linear infinite;
 }
 @keyframes spin {
@@ -253,79 +167,6 @@ body.avatar-body,
     transform: rotate(360deg);
   }
 }
-/* ---- Typing a message into her bubble ---- */
-.bubble-compose {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  padding: 6px 6px 6px 10px;
-  width: calc(100% - 40px);
-  max-width: 300px;
-}
-.bubble-compose textarea {
-  flex: 1;
-  resize: none;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--plum);
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.35;
-}
-.bubble-compose textarea::placeholder {
-  color: rgba(59, 34, 80, 0.45);
-}
-.bubble-compose button {
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border: none;
-  border-radius: 50%;
-  background: var(--coral);
-  color: white;
-  font-size: 13px;
-  cursor: pointer;
-}
-.bubble-compose button:disabled {
-  background: rgba(232, 115, 74, 0.35);
-  cursor: default;
-}
-.bubble-reply {
-  cursor: default;
-}
-
-/* ---- Chat button above her head ---- */
-.chat-bubble-button {
-  position: absolute;
-  bottom: calc(100% - var(--head-top, 18%) - 6px);
-  right: 18%;
-  width: 34px;
-  height: 30px;
-  border-radius: 15px 15px 15px 4px;
-  border: 2px solid var(--coral-soft);
-  background: rgba(255, 249, 241, 0.92);
-  color: var(--coral);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  opacity: 0.55;
-  box-shadow: 0 2px 8px rgba(59, 34, 80, 0.18);
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
-  z-index: 3;
-}
-.is-hover .chat-bubble-button,
-.chat-bubble-button:hover,
-.chat-bubble-button:focus-visible {
-  opacity: 1;
-}
-.chat-bubble-button:hover {
-  transform: scale(1.08);
-}
-
-/* ---- Thought bubble with emotes ---- */
 .thought {
   position: absolute;
   bottom: min(calc(100% - var(--head-top, 18%) - 18px), calc(100% - 140px));
@@ -343,9 +184,9 @@ body.avatar-body,
   width: 118px;
   height: 104px;
   border-radius: 50%;
-  background: rgba(255, 249, 241, 0.96);
-  border: 2px solid var(--coral-soft);
-  box-shadow: 0 4px 14px rgba(59, 34, 80, 0.18);
+  background: var(--sticker);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
   display: grid;
   place-items: center;
   animation: thought-float 3.2s ease-in-out infinite;
@@ -364,8 +205,8 @@ body.avatar-body,
 .thought-dot {
   position: absolute;
   border-radius: 50%;
-  background: rgba(255, 249, 241, 0.96);
-  border: 2px solid var(--coral-soft);
+  background: var(--sticker);
+  border: 2.5px solid var(--ink);
 }
 .thought-dot-1 {
   width: 16px;
@@ -398,13 +239,11 @@ body.avatar-body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bubble,
   .toolbar,
   .thought,
   .thought-cloud,
   .thought-cloud img,
-  .thought-emoji,
-  .chat-bubble-button {
+  .thought-emoji {
     animation: none;
     transition: none;
   }

@@ -36,17 +36,17 @@ The mapping was developed against **real payloads captured from Claude Code 2.1.
 | `PreCompact` | thinking (“Compacting context…”) |
 | `SessionEnd` | session removed |
 
-Privacy: turn off **Appearance → Show tool details** to forward only tool names. Prompts, file contents, tool output and assistant text are never displayed.
+Privacy: events carry tool names and short details (a file name, a command's description) to the app on `127.0.0.1` only. Prompts, file contents, tool output and assistant text are never sent or shown.
 
 ## Setup
 
-1. Start Claude Shojo. The bridge listens on `127.0.0.1:47615`; change the port in Settings → Claude Code if it’s taken.
-2. Settings → **Claude Code → Install hooks**. This:
+1. Start Claude Shojo. The bridge listens on `127.0.0.1:47615`; change the port in Settings → Claude Code → Advanced if it’s taken.
+2. Settings → **Claude Code → Connect**. This:
    - copies `claude-shojo-hook.cjs` to `~/.claude-shojo/`,
    - backs up `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`) to `settings.json.shojo-backup-<timestamp>`,
    - merges one hook entry per event, marked by `claude-shojo-hook` in the command. Existing hooks and settings are preserved, and **Uninstall** removes only these entries.
    - It refuses to edit a settings file that isn’t valid JSON.
-3. **Run self-test**: this executes the real hook script with synthetic events and confirms they reach the avatar.
+3. **Test it**: this executes the real hook script with synthetic events and confirms they reach the avatar.
 4. Start a **new** Claude Code session, since hooks are read at startup. Approve them in `/hooks` if Claude Code asks you to review hook changes.
 
 ### Runtime for the hook command
@@ -54,14 +54,14 @@ Privacy: turn off **Appearance → Show tool details** to forward only tool name
 - Otherwise the app uses its own Electron binary as Node: `ELECTRON_RUN_AS_NODE=1 "…/Claude Shojo.exe" "…/claude-shojo-hook.cjs"`. This uses POSIX-shell syntax; Claude Code runs hook commands through bash (Git Bash on Windows). If your setup runs hooks via `cmd.exe`, install Node.js or edit the command.
 
 ### Manual / project-level setup
-Settings → Claude Code → *Manual setup* shows the exact JSON. Paste it into a project’s `.claude/settings.json` to enable the avatar for one repository only.
+Settings → Claude Code → *Advanced* shows the exact JSON. Paste it into a project’s `.claude/settings.json` to enable the avatar for one repository only.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
 | Events received stays 0 | Start a *new* Claude Code session; run `/hooks` in Claude Code to confirm the hooks are listed; run the self-test. |
-| “Port is already in use” | Pick another port in Settings → Claude Code. The hook script reads the new port from `bridge.json` automatically. |
+| “Port is already in use” | Pick another port in Settings → Claude Code → Advanced. The hook script reads the new port from `bridge.json` automatically. |
 | Hook errors shown in Claude Code | Check the command in `/hooks`. If `node` isn’t found, reinstall hooks (the app will switch to the Electron runtime) or install Node.js. |
 | Avatar stuck in “working” | A session ended without `SessionEnd` (e.g. a killed terminal). It clears after 30 min, or use Status → *Idle*. |
 

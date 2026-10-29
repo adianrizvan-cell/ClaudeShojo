@@ -40,6 +40,12 @@ export interface Accessory {
   spin?: boolean
   /** Gentle pendulum sway, degrees. */
   sway?: number
+  /**
+   * She takes a bite when a task succeeds: the accessory swings to her mouth, swaps to
+   * `file` (the bitten image, same canvas), swings back, and the whole one fades back in.
+   * `at` is the bitten spot as fractions of the image.
+   */
+  bite?: { file: string; at: [number, number] }
 }
 
 export interface Skin {
@@ -57,7 +63,16 @@ export const SKINS: Skin[] = [
       { file: 'cap.png', anchor: 'head', pivot: [0.5, 0.97], at: [0, 0.44], width: 0.96 },
       // Same canvas as the cap, pivoting on the stem (x = 0.5206 of the image).
       { file: 'propeller.png', anchor: 'head', pivot: [0.5206, 0.97], at: [0.0198, 0.44], width: 0.96, spin: true },
-      { file: 'lollipop.png', anchor: 'body', pivot: [0.5, 0.25], at: [1.18, 0.32], width: 0.62, rotate: 10, sway: 3 }
+      {
+        file: 'lollipop.png',
+        anchor: 'body',
+        pivot: [0.5, 0.29],
+        at: [1.3, 0.12],
+        width: 0.86,
+        rotate: 10,
+        sway: 3,
+        bite: { file: 'lollipop_bitten.png', at: [0.113, 0.21] }
+      }
     ]
   }
 ]
@@ -70,6 +85,29 @@ export function skinById(id: string | null | undefined): Skin {
 
 /** The model meshes the frames are measured from (her PSD2Live rig's drawable IDs). */
 export const ANCHOR_MESHES = { hornLeft: 'ArtMeshHeadwearL', hornRight: 'ArtMeshHeadwearR', neck: 'ArtMeshNeck' }
+/** Where a bite goes (optional: without it she bites in place). */
+export const MOUTH_MESH = 'ArtMeshMouthClose'
+
+/** Seconds: swing to her mouth, chomp, swing back, then the bite fades away ~1 s later. */
+export const BITE = { reach: 0.4, chomp: 0.5, back: 0.9, fadeFrom: 1.5, done: 2.1 }
+
+export interface BitePose {
+  /** 0 = resting, 1 = the bitten spot at her mouth. */
+  reach: number
+  /** Opacity of the whole (unbitten) image over the bitten one. */
+  whole: number
+}
+
+/** Pose of a bite `t` seconds after it starts; null once it's over. */
+export function bitePose(t: number): BitePose | null {
+  const ease = (x: number): number => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3
+  if (t < 0 || t >= BITE.done) return null
+  if (t < BITE.reach) return { reach: ease(t / BITE.reach), whole: 1 }
+  if (t < BITE.chomp) return { reach: 1, whole: 0 }
+  if (t < BITE.back) return { reach: 1 - ease((t - BITE.chomp) / (BITE.back - BITE.chomp)), whole: 0 }
+  if (t < BITE.fadeFrom) return { reach: 0, whole: 0 }
+  return { reach: 0, whole: (t - BITE.fadeFrom) / (BITE.done - BITE.fadeFrom) }
+}
 
 export function centroid(xy: ArrayLike<number>): Point {
   let x = 0

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centroid, headFrame, place, skinById, SKINS, spinRate } from '@shared/skins'
+import { BITE, bitePose, centroid, headFrame, place, skinById, SKINS, spinRate } from '@shared/skins'
 import { defaultSettings, parseSettings } from '@shared/settings'
 
 describe('skins', () => {
@@ -30,5 +30,16 @@ describe('skins', () => {
     expect(skinById('nope').id).toBe('default')
     expect(SKINS.find((s) => s.id === 'propeller')!.accessories.map((a) => a.file)).toEqual(['cap.png', 'propeller.png', 'lollipop.png'])
     expect(spinRate('working')).toBeGreaterThan(spinRate('idle'))
+  })
+
+  it('bites the lollipop: to her mouth, chomp, back, and the bite fades away about a second later', () => {
+    expect(skinById('propeller').accessories.some((a) => a.bite)).toBe(true)
+    expect(bitePose(0)).toEqual({ reach: 0, whole: 1 })
+    expect(bitePose(BITE.reach - 0.01)!.reach).toBeGreaterThan(0.9)
+    expect(bitePose((BITE.reach + BITE.chomp) / 2)).toEqual({ reach: 1, whole: 0 })
+    expect(bitePose(BITE.back + 0.1)).toEqual({ reach: 0, whole: 0 })
+    expect(BITE.fadeFrom - BITE.chomp).toBeGreaterThanOrEqual(0.9)
+    expect(bitePose((BITE.fadeFrom + BITE.done) / 2)!.whole).toBeCloseTo(0.5)
+    expect(bitePose(BITE.done)).toBeNull()
   })
 })

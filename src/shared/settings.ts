@@ -5,14 +5,13 @@ import { SKIN_IDS } from './skins'
 
 export const DEFAULT_BRIDGE_PORT = 47615
 
-export const SHORTCUT_ACTIONS = ['toggleAvatar', 'toggleClickThrough', 'openPanel', 'openChat'] as const
+export const SHORTCUT_ACTIONS = ['toggleAvatar', 'toggleClickThrough', 'openPanel'] as const
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number]
 
 export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
   toggleAvatar: 'CommandOrControl+Alt+Shift+H',
   toggleClickThrough: 'CommandOrControl+Alt+Shift+L',
-  openPanel: 'CommandOrControl+Alt+Shift+S',
-  openChat: 'CommandOrControl+Alt+Shift+K'
+  openPanel: 'CommandOrControl+Alt+Shift+S'
 }
 
 const num = (min: number, max: number, def: number) => z.number().min(min).max(max).catch(def).default(def)
@@ -49,10 +48,8 @@ export const SettingsSchema = z.object({
       activeModelId: z.string().max(200).nullable().catch(null).default(null),
       eyeTracking: bool(true),
       motionIntensity: num(0, 1.5, 1),
-      showSpeechBubble: bool(true),
       showToolDetails: bool(true),
       sleepyAfterMinutes: num(0, 240, 10),
-      micLipSync: bool(false),
       /** Drag her near a screen corner and she snaps into it. */
       snapToCorners: bool(true),
       /** Show a thought bubble with emotes while Claude Code works. */
@@ -74,50 +71,9 @@ export const SettingsSchema = z.object({
       claudeCode: z
         .object({
           enabled: bool(true),
-          port: z.number().int().min(1024).max(65535).catch(DEFAULT_BRIDGE_PORT).default(DEFAULT_BRIDGE_PORT),
-          /** Folder Claude Code works in when you chat through her ('' = your home folder). */
-          chatCwd: z.string().max(1000).catch('').default(''),
-          /** Permission mode for chat sessions (headless: anything that would ask is declined). */
-          chatPermissionMode: z.enum(['default', 'acceptEdits', 'auto', 'plan']).catch('default').default('default'),
-          /** Model alias or name passed to `claude --model` ('' = your Claude Code default). */
-          chatModel: z.string().max(100).catch('').default(''),
-          /** Session the chat continues (`claude --resume`); null starts a new one. */
-          chatSessionId: z.string().max(200).nullable().catch(null).default(null),
-          /** latest: continue your most recently used Claude Code session (any project); own: her own session. */
-          chatTarget: z.enum(['latest', 'own']).catch('latest').default('latest'),
-          /** Path to the `claude` executable ('' = find it automatically). */
-          cliPath: z.string().max(1000).catch('').default('')
-        })
-        .prefault({}),
-      /** Where chat messages go: your Claude Code login, or the Anthropic API with a key. */
-      chatBackend: z.enum(['claudeCode', 'anthropicApi']).catch('claudeCode').default('claudeCode'),
-      anthropic: z
-        .object({
-          enabled: bool(false),
-          model: z.string().min(1).max(100).catch('claude-opus-5-5').default('claude-opus-5-5'),
-          effort: z.enum(['low', 'medium', 'high']).catch('low').default('low'),
-          maxTokens: z.number().int().min(256).max(64000).catch(4096).default(4096),
-          speakReplies: bool(false),
-          voiceName: z.string().max(200).nullable().catch(null).default(null)
+          port: z.number().int().min(1024).max(65535).catch(DEFAULT_BRIDGE_PORT).default(DEFAULT_BRIDGE_PORT)
         })
         .prefault({})
-    })
-    .prefault({}),
-  /** Her voice: replies read aloud (VOICEVOX anime voices, or the system's Japanese voice). */
-  voice: z
-    .object({
-      enabled: bool(false),
-      engine: z.enum(['voicevox', 'system']).catch('voicevox').default('voicevox'),
-      /** ja: Claude adds a Japanese line and she says that; same: she reads the reply itself. */
-      language: z.enum(['ja', 'same']).catch('ja').default('ja'),
-      voicevoxUrl: z.string().max(200).catch('http://127.0.0.1:50021').default('http://127.0.0.1:50021'),
-      /** VOICEVOX style id (8 = 春日部つむぎ ノーマル in current VOICEVOX). */
-      speaker: z.number().int().min(0).max(10000).catch(8).default(8),
-      speed: num(0.5, 2, 1.1),
-      pitch: num(-0.15, 0.15, 0.04),
-      /** System voice name ('' = the first Japanese voice). */
-      systemVoice: z.string().max(200).catch('').default(''),
-      systemPitch: num(0.5, 2, 1.6)
     })
     .prefault({}),
   modelConfigs: z.record(z.string(), ModelConfigSchema).catch({}).default({}),
