@@ -17,8 +17,7 @@ Up: [Claude Shojo notes](README.md)
 ## Needs your decision
 
 - **Remove the macOS warning completely:** requires Apple's Developer Program ($99/year) for notarization; the workflow can be extended with your certificate as secrets.
-- **Faster releases:** re-rigging takes ~9 of the ~12 minutes per build; builds could reuse the last model when `art/parts` hasn't changed.
 - **Windows build** in CI.
-- GitHub Actions macOS minutes count 10× on private repos; check Settings → Billing → Usage if a Mac job stalls again.
+- **macOS runners:** builds 4 and 5 never got a GitHub Mac machine (likely the account's macOS minutes, which count 10× on private repos: Settings → Billing → Usage). Releases are packaged on Linux meanwhile; with a Mac runner back, the workflow could ad-hoc sign and build `.dmg`s again.
 
 Related: [Releases and installing](2026-10-29-releases-and-install.md), [Avatar features](2026-10-29-avatar-features.md)

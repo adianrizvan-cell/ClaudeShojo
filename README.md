@@ -8,12 +8,16 @@ A desktop VTuber companion for Claude. **Claude-chan**, a Live2D demon girl, sit
 
 ## Install (macOS)
 
-1. Open the repo's **Releases** page and download the newest `Claude.Shojo-*-arm64.dmg` (Apple Silicon, M1 or later) or `Claude.Shojo-*.dmg` (Intel).
-2. Drag Claude Shojo into Applications and open it. The app is ad-hoc signed, not notarized (no paid Apple Developer ID), so macOS blocks it the first time: **System Settings → Privacy & Security → Open Anyway**.
+1. Open the repo's **Releases** page and download the newest `Claude.Shojo-*-arm64-mac.zip` (Apple Silicon, M1 or later) or `Claude.Shojo-*-mac.zip` (Intel).
+2. Unzip it and drag **Claude Shojo** into Applications. It isn't signed (that needs a paid Apple Developer ID), so macOS calls it "damaged" until you run this once in Terminal:
+   ```bash
+   xattr -cr "/Applications/Claude Shojo.app"
+   ```
+   Then open it normally. Do this again after each update.
 3. She appears at the bottom-right. Everything she needs is included: the Live2D Cubism Core and her rigged model are built in and selected automatically.
 4. Settings → **Claude Code** → *Install hooks*, so she reacts to every Claude Code session on your computer, not just her own chat.
 
-Releases are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)): run *Release* from the Actions tab, or push a `v*` tag.
+Releases are built by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)): run *Release* from the Actions tab, or push a `v*` tag. The Mac app is packaged on Linux (GitHub's Mac machines weren't available to this repo), and her rig is reused until the art changes, so a release takes a few minutes.
 
 ## What she does
 
@@ -126,7 +130,7 @@ Manual verification: [`docs/MANUAL_TEST_CHECKLIST.md`](docs/MANUAL_TEST_CHECKLIS
 | Black or opaque box around the avatar (Linux) | Requires a compositing window manager. Windows/macOS are transparent by default. |
 | “Live2D Cubism Core not installed” | Only in builds made without it: use a release build, or import `live2dcubismcore.min.js` in Settings → Model. |
 | She’s active but invisible | Fixed in build-3 and later (newer Cubism 5 Cores lack `renderOrders`). Update the app. |
-| macOS says the app is “damaged” | Builds before build-4 were unsigned. Install a newer release, or run `xattr -cr "/Applications/Claude Shojo.app"`. |
+| macOS says the app is “damaged” | The app isn't signed. Run `xattr -cr "/Applications/Claude Shojo.app"` once after installing or updating. |
 | “Claude Code was not found” in her bubble | Install Claude Code, or set the path to `claude` in Settings → Chat. |
 | Chat says it needed permission | She can’t show Claude Code’s approval prompts. Choose a permission mode in Settings → Chat, or *Open in Terminal*. |
 | “WebGL unsupported” | GPU acceleration is disabled (VM / remote desktop / blocked driver). Update GPU drivers. The app falls back to the placeholder in Auto mode. |
