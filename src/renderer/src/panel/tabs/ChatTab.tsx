@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { ApiKeyStatus, ChatMessage, ChatStatus } from '@shared/ipc'
 import { useSettings } from '../../common/hooks'
-import { Notice, Row, Section, Select, Toggle } from '../ui'
+import { Notice, Row, Section, Select, Slider, Toggle } from '../ui'
+import { displayText } from '@shared/voice'
 
 const api = window.shojo
 
@@ -24,6 +25,15 @@ export function ChatTab(): ReactElement {
   const [keyError, setKeyError] = useState<string | null>(null)
   const [ccInfo, setCcInfo] = useState<{ cliPath: string | null; cwd: string; sessionId: string | null; updatedAt: number | null } | null>(null)
   const [termError, setTermError] = useState<string | null>(null)
+  const [voicevox, setVoicevox] = useState<string | null>(null)
+  const [styles, setStyles] = useState<Array<{ id: number; name: string }>>([])
+  const refreshVoicevox = (): void => {
+    void api.invoke('voice:status').then((st) => {
+      setVoicevox(st.voicevox)
+      if (st.voicevox) void api.invoke('voice:styles').then((r) => setStyles(r.styles))
+    })
+  }
+  useEffect(refreshVoicevox, [])
   const logRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -53,6 +63,7 @@ export function ChatTab(): ReactElement {
   if (!settings || !keyStatus) return <p>Loading…</p>
   const cfg = settings.integrations.anthropic
   const cc = settings.integrations.claudeCode
+  const v = settings.voice
   const viaClaudeCode = settings.integrations.chatBackend === 'claudeCode'
   const busy = status.phase === 'waiting' || status.phase === 'streaming'
   const ready = viaClaudeCode ? !!ccInfo?.cliPath : cfg.enabled && keyStatus.configured
@@ -81,7 +92,7 @@ export function ChatTab(): ReactElement {
           {messages.length === 0 && <p className="muted center">Say hi! Replies appear in her speech bubble too.</p>}
           {messages.map((m) => (
             <div key={m.id} className={`chat-msg chat-${m.role} ${m.error ? 'chat-error' : ''}`}>
-              {m.text || <span className="typing">…</span>}
+              {(m.role === 'assistant' && !m.error ? displayText(m.text) : m.text) || <span className="typing">…</span>}
             </div>
           ))}
         </div>
@@ -297,23 +308,95 @@ export function ChatTab(): ReactElement {
       )}
 
       <Section title="Voice & lip sync">
-        <Row label="Speak replies aloud" hint="Uses your system’s text-to-speech voices. The mouth follows the words as they are spoken (text-driven, because system TTS does not expose its audio).">
-          <Toggle checked={cfg.speakReplies} onChange={(speakReplies) => void update({ integrations: { anthropic: { speakReplies } } })} label="Speak replies" />
+        <Row label="Speak replies aloud" hint="She says each reply out loud and her mouth follows the voice.">
+          <Toggle checked={v.enabled} onChange={(enabled) => void update({ voice: { enabled } })} label="Speak replies" />
         </Row>
-        {cfg.speakReplies && (
-          <Row label="Voice">
-            <select className="select" value={cfg.voiceName ?? ''} onChange={(e) => void update({ integrations: { anthropic: { voiceName: e.target.value || null } } })}>
-              <option value="">System default</option>
-              {voices.map((v) => (
-                <option key={v.name} value={v.name}>
-                  {v.name} ({v.lang})
-                </option>
-              ))}
-            </select>
-            <button className="btn btn-small" onClick={() => void api.invoke('avatar:command', { type: 'speakText', text: 'Hi! I’m Claude. Nice to meet you!' })}>
-              Test voice
-            </button>
-          </Row>
+        {v.enabled && (
+          <>
+            <Row label="Language" hint="Japanese: Claude adds a short, casual Japanese version of each reply for her to say (the bubble keeps your language).">
+              <Select
+                value={v.language}
+                options={[
+                  { value: 'ja', label: 'Japanese (anime girl)' },
+                  { value: 'same', label: 'The reply itself' }
+                ]}
+                onChange={(language) => void update({ voice: { language } })}
+              />
+            </Row>
+            <Row
+              label="Voice engine"
+              hint={
+                v.engine === 'voicevox'
+                  ? voicevox
+                    ? `VOICEVOX ${voicevox} is running.`
+                    : 'VOICEVOX is a free Japanese voice app with anime-girl voices. Install and open it; she uses it while it runs.'
+                  : 'Your computer’s built-in voices (on a Mac: Kyoko or O-ren for Japanese), pitched up.'
+              }
+            >
+              <Select
+                value={v.engine}
+                options={[
+                  { value: 'voicevox', label: 'VOICEVOX (anime voices)' },
+                  { value: 'system', label: 'System voice' }
+                ]}
+                onChange={(engine) => void update({ voice: { engine } })}
+              />
+              {v.engine === 'voicevox' && !voicevox && (
+                <button className="btn btn-small" onClick={() => void api.invoke('app:openExternal', 'https://voicevox.hiroshiba.jp/')}>
+                  Get VOICEVOX
+                </button>
+              )}
+              {v.engine === 'voicevox' && (
+                <button className="btn btn-small" onClick={refreshVoicevox}>
+                  Check again
+                </button>
+              )}
+            </Row>
+            {v.engine === 'voicevox' && (
+              <>
+                <Row label="Voice" hint={styles.length ? 'Each VOICEVOX character has its own terms: if you post videos, credit it, e.g. “VOICEVOX:春日部つむぎ”.' : 'Open VOICEVOX to choose a voice.'}>
+                  <select className="select" value={v.speaker} disabled={!styles.length} onChange={(e) => void update({ voice: { speaker: Number(e.target.value) } })}>
+                    {!styles.some((st) => st.id === v.speaker) && <option value={v.speaker}>Voice #{v.speaker}</option>}
+                    {styles.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </Row>
+                <Row label="Speed">
+                  <Slider value={v.speed} min={0.5} max={2} step={0.05} onChange={(speed) => void update({ voice: { speed } })} format={(x) => `${Math.round(x * 100)}%`} />
+                </Row>
+                <Row label="Pitch">
+                  <Slider value={v.pitch} min={-0.15} max={0.15} step={0.01} onChange={(pitch) => void update({ voice: { pitch } })} format={(x) => (x > 0 ? `+${x.toFixed(2)}` : x.toFixed(2))} />
+                </Row>
+              </>
+            )}
+            {v.engine === 'system' && (
+              <>
+                <Row label="Voice">
+                  <select className="select" value={v.systemVoice} onChange={(e) => void update({ voice: { systemVoice: e.target.value } })}>
+                    <option value="">{v.language === 'ja' ? 'First Japanese voice' : 'System default'}</option>
+                    {voices
+                      .filter((x) => v.language !== 'ja' || x.lang.toLowerCase().startsWith('ja'))
+                      .map((x) => (
+                        <option key={x.name} value={x.name}>
+                          {x.name} ({x.lang})
+                        </option>
+                      ))}
+                  </select>
+                </Row>
+                <Row label="Pitch">
+                  <Slider value={v.systemPitch} min={0.5} max={2} step={0.05} onChange={(systemPitch) => void update({ voice: { systemPitch } })} format={(x) => `${Math.round(x * 100)}%`} />
+                </Row>
+              </>
+            )}
+            <Row label="Test">
+              <button className="btn" onClick={() => void api.invoke('avatar:command', { type: 'testVoice' })}>
+                Say hello
+              </button>
+            </Row>
+          </>
         )}
         <Row label="Microphone lip sync" hint="VTuber mode: her mouth follows your microphone (real audio analysis). Audio is analysed locally and never recorded or sent anywhere.">
           <Toggle checked={settings.avatar.micLipSync} onChange={(micLipSync) => void update({ avatar: { micLipSync } })} label="Microphone lip sync" />

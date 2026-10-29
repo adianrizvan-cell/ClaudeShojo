@@ -44,13 +44,18 @@ export class SpeechController {
 
   // ---- text-to-speech -------------------------------------------------------
 
-  speak(text: string, voiceName: string | null): boolean {
+  speak(text: string, voiceName: string | null, opts: { lang?: string; pitch?: number; rate?: number } = {}): boolean {
     if (!('speechSynthesis' in window) || !text.trim()) return false
     const u = new SpeechSynthesisUtterance(text)
-    const voice = voiceName ? speechSynthesis.getVoices().find((v) => v.name === voiceName) : undefined
+    const voices = speechSynthesis.getVoices()
+    // A named voice, else (for Japanese) the first voice for that language.
+    const voice =
+      (voiceName ? voices.find((v) => v.name === voiceName) : undefined) ??
+      (opts.lang ? voices.find((v) => v.lang.replace('_', '-').toLowerCase().startsWith(opts.lang!.slice(0, 2).toLowerCase())) : undefined)
     if (voice) u.voice = voice
-    u.rate = 1.05
-    u.pitch = 1.25
+    if (opts.lang) u.lang = opts.lang
+    u.rate = opts.rate ?? 1.05
+    u.pitch = opts.pitch ?? 1.25
     this.stopAudio()
     this.text = new TextLipSync({ charsPerSecond: 15 })
     this.source = 'tts-text'

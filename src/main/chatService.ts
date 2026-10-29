@@ -49,7 +49,8 @@ export class ChatService extends EventEmitter<ChatServiceEvents> {
   constructor(
     private readonly getApiKey: () => string | null,
     private readonly getSettings: () => Settings['integrations']['anthropic'],
-    private readonly clientFactory: ClientFactory = (apiKey) => new Anthropic({ apiKey })
+    private readonly clientFactory: ClientFactory = (apiKey) => new Anthropic({ apiKey }),
+    private readonly getExtraPrompt: () => string = () => ''
   ) {
     super()
   }
@@ -111,7 +112,7 @@ export class ChatService extends EventEmitter<ChatServiceEvents> {
         {
           model: cfg.model,
           max_tokens: cfg.maxTokens,
-          system: COMPANION_SYSTEM_PROMPT,
+          system: this.getExtraPrompt() ? `${COMPANION_SYSTEM_PROMPT}\n\n${this.getExtraPrompt()}` : COMPANION_SYSTEM_PROMPT,
           output_config: { effort: cfg.effort },
           messages: this.history.slice(-MAX_HISTORY),
           ...(useFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {})

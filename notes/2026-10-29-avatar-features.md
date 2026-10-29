@@ -50,3 +50,15 @@ Opt-in (Appearance → *Dance to music*). System audio is captured through scree
 Your lollipop-and-propeller-cap sticker ([`art/icon/lollipop.png`](../art/icon/lollipop.png)), cut out by `tools/art-pipeline/scripts/make_icon.py` into `resources/icon.png` (1024 px); the tray uses a crop of her face, which is all that reads at ~20 px.
 
 Related: [Chatting through Claude Code](2026-10-29-claude-code-chat.md), [Open items](open-items.md)
+
+## Skins
+
+Settings → Appearance → *Skin*. **Propeller cap & lollipop**: photos cut out and outlined by `tools/art-pipeline/scripts/make_skin.py` (`resources/skins/propeller/`). Each frame the renderer reads her horn and neck meshes (`ArtMeshHeadwearL/R`, `ArtMeshNeck`) from the model, so the cap sits between the horns and turns and tilts with her head; the propeller (split from the cap) spins by flipping its width, faster while Claude works; the lollipop sways beside her. Definitions and placement maths: [`src/shared/skins.ts`](../src/shared/skins.ts). Models without those meshes show no accessories.
+
+## Voice (Japanese anime girl)
+
+Settings → Chat → *Speak replies aloud*. With Japanese on, Claude ends each reply with a line `[ja] …` (a short casual Japanese version); it's hidden from the bubble and chat ([`src/shared/voice.ts`](../src/shared/voice.ts)) and spoken by [VOICEVOX](https://voicevox.hiroshiba.jp/) (free local engine on `127.0.0.1:50021`, [`src/main/voicevox.ts`](../src/main/voicevox.ts)); the WAV plays through her audio lip sync. Without VOICEVOX, the system's Japanese voice (pitched up) is used. Tested against a stand-in engine; the real VOICEVOX app hasn't been tried from here.
+
+## Bigger icon
+
+The icon sticker is cropped above the waist and fills the whole square (`make_icon.py`).

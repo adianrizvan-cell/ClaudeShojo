@@ -6,6 +6,7 @@ import type { AvatarSnapshot } from '@shared/stateMachine'
 import type { ExpressionName } from '@shared/live2dParams'
 import { EMOTE_FALLBACK, emoteFor, type EmoteKey } from '@shared/emotes'
 import { skinById } from '@shared/skins'
+import { displayText, textToSpeak } from '@shared/voice'
 import { Icon } from '../common/icons'
 import { Live2DRenderer } from './renderers/live2d'
 import { PlaceholderRenderer } from './renderers/placeholder'
@@ -24,6 +25,14 @@ interface Bubble {
 }
 
 const DRAG_THRESHOLD = 4
+
+/** How replies are spoken: the voice settings, the older "speak replies" switch, or not at all. */
+function voiceFor(s: Settings | null): { engine: 'voicevox' | 'system'; language: 'ja' | 'same'; systemVoice: string; systemPitch: number } | null {
+  if (!s) return null
+  if (s.voice.enabled) return s.voice
+  if (s.integrations.anthropic.speakReplies) return { engine: 'system', language: 'same', systemVoice: s.integrations.anthropic.voiceName ?? '', systemPitch: 1.25 }
+  return null
+}
 const clamp = (v: number, lo = -1, hi = 1): number => Math.min(hi, Math.max(lo, v))
 
 export function AvatarApp(): ReactElement {
@@ -96,6 +105,12 @@ export function AvatarApp(): ReactElement {
       api.on('avatar:command', (cmd) => {
         if (cmd.type === 'reloadModel') setReloadToken((n) => n + 1)
         if (cmd.type === 'compose') setComposing(true)
+        if (cmd.type === 'testVoice') {
+          const s = settingsRef.current
+          const voice = voiceFor(s) ?? (s ? s.voice : null)
+          const ja = 'やっほー！クロードちゃんだよ。今日も一緒にがんばろうね！'
+          if (voice) void speakReply(voice.language === 'ja' ? `Hi! I'm Claude-chan.\n[ja] ${ja}` : "Hi! I'm Claude-chan. Let's do our best today!", voice)
+        }
         if (cmd.type === 'playAudio') void speechRef.current.playAudio(cmd.url)
         if (cmd.type === 'speakText') {
           const ok = speechRef.current.speak(cmd.text, settingsRef.current?.integrations.anthropic.voiceName ?? null)
@@ -113,7 +128,7 @@ export function AvatarApp(): ReactElement {
           return
         }
         setBubble({ text: m.text, kind: 'reply', until: null })
-        if (!settingsRef.current?.integrations.anthropic.speakReplies) {
+        if (!voiceFor(settingsRef.current)) {
           speechRef.current.beginText()
           if (m.text) speechRef.current.pushText(m.text)
         }
@@ -123,23 +138,35 @@ export function AvatarApp(): ReactElement {
         if (!r || r.id !== d.messageId) return
         r.text += d.text
         setBubble({ text: r.text, kind: 'reply', until: null })
-        if (!settingsRef.current?.integrations.anthropic.speakReplies) speechRef.current.pushText(d.text)
+        if (!voiceFor(settingsRef.current)) speechRef.current.pushText(d.text)
       }),
       api.on('chat:status', (st) => {
         if (st.phase !== 'idle' && st.phase !== 'error') return
         const r = replyRef.current
         if (!r) return
-        if (settingsRef.current?.integrations.anthropic.speakReplies && st.phase === 'idle') {
-          const ok = speechRef.current.speak(r.text, settingsRef.current.integrations.anthropic.voiceName)
-          if (!ok) {
-            speechRef.current.beginText()
-            speechRef.current.pushText(r.text)
-          }
-        }
+        const voice = voiceFor(settingsRef.current)
+        if (voice && st.phase === 'idle') void speakReply(r.text, voice)
         speechRef.current.endText()
         setBubble((b) => (b && b.kind === 'reply' ? { ...b, until: Date.now() + Math.max(6000, r.text.length * 70) } : b))
       })
     ]
+    /** Say a finished reply: VOICEVOX audio (real lip sync), else the system's voice. */
+    async function speakReply(reply: string, voice: NonNullable<ReturnType<typeof voiceFor>>): Promise<void> {
+      const text = textToSpeak(reply, voice.language)
+      if (!text) return
+      const lang = voice.language === 'ja' ? 'ja-JP' : undefined
+      if (voice.engine === 'voicevox') {
+        const res = await api.invoke('voice:synthesize', text)
+        if (res.url) return speechRef.current.playAudio(res.url)
+        setBubble((b) => b ?? { text: res.error ?? 'VOICEVOX failed', kind: 'error', until: Date.now() + 6000 })
+      }
+      const ok = speechRef.current.speak(text, voice.systemVoice || null, { lang, pitch: voice.systemPitch })
+      if (!ok) {
+        speechRef.current.beginText()
+        speechRef.current.pushText(text)
+        speechRef.current.endText()
+      }
+    }
     const speech = speechRef.current
     speech.onSpeechEnd = () => void api.invoke('state:dispatch', { type: 'speech.end', source: 'manual' })
     speech.onSpeechStart = (mode) => void api.invoke('state:dispatch', { type: 'speech.start', source: 'manual', lipSync: mode })
@@ -529,7 +556,7 @@ export function AvatarApp(): ReactElement {
               followRef.current = t.scrollTop + t.clientHeight >= t.scrollHeight - 8
             }}
           >
-            {bubble.text}
+            {bubble.kind === 'reply' ? displayText(bubble.text) : bubble.text}
           </div>
           {(bubble.kind === 'reply' || bubble.kind === 'error') && (
             <div className="bubble-actions">

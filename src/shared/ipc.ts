@@ -83,6 +83,7 @@ export type AvatarCommand =
   | { type: 'previewExpression'; name: string }
   | { type: 'reloadModel' }
   | { type: 'compose' }
+  | { type: 'testVoice' }
 
 /** Request/response channels (renderer → main, via ipcRenderer.invoke). */
 export interface InvokeMap {
@@ -118,6 +119,9 @@ export interface InvokeMap {
   'claudeCode:chatInfo': { args: []; result: { cliPath: string | null; cwd: string; sessionId: string | null; updatedAt: number | null } }
   'claudeCode:openInTerminal': { args: []; result: { error?: string } }
   'app:pickFolder': { args: []; result: string | null }
+  'voice:status': { args: []; result: { voicevox: string | null } }
+  'voice:styles': { args: []; result: { styles: Array<{ id: number; name: string }>; error?: string } }
+  'voice:synthesize': { args: [text: string]; result: { url?: string; error?: string } }
   'emotes:list': { args: []; result: Record<EmoteKey, string[]> }
   'emotes:openFolder': { args: []; result: void }
   'apiKey:status': { args: []; result: ApiKeyStatus }
@@ -181,6 +185,9 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'claudeCode:chatInfo',
   'claudeCode:openInTerminal',
   'app:pickFolder',
+  'voice:status',
+  'voice:styles',
+  'voice:synthesize',
   'emotes:list',
   'emotes:openFolder',
   'apiKey:status',

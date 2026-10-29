@@ -10,6 +10,7 @@
 // Screenshots go to $SHOJO_SCREENSHOTS (default: ./test-results).
 import { _electron as electron } from 'playwright'
 import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -230,6 +231,44 @@ try {
     } catch (e) {
       check('a long reply is shown whole, scrolls, and follows the end', false, String(e).split('\n')[0])
     }
+
+    // Japanese voice: Claude's extra "[ja]" line stays out of the bubble and goes to
+    // VOICEVOX (a stand-in engine here), whose audio drives her mouth.
+    const queries = []
+    const wav = (() => {
+      const rate = 16000, n = rate * 1.5, b = Buffer.alloc(44 + n * 2)
+      b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22)
+      b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40)
+      for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 8) * 12000 * (0.5 + 0.5 * Math.sin(i / 1600))), 44 + i * 2)
+      return b
+    })()
+    const vv = createServer((req, res) => {
+      const u = new URL(req.url, 'http://x')
+      if (u.pathname === '/audio_query') queries.push(u.searchParams.get('text'))
+      if (u.pathname === '/version') return res.end('"0.21.1"')
+      if (u.pathname === '/audio_query') return res.end('{"speedScale":1,"pitchScale":0}')
+      if (u.pathname === '/synthesis') { res.setHeader('Content-Type', 'audio/wav'); return res.end(wav) }
+      res.statusCode = 404; res.end()
+    })
+    await new Promise((r) => vv.listen(0, '127.0.0.1', r))
+    const jaReply = 'Done!\n[ja] できたよ！'
+    const fakeJa = join(tmp, 'fake-claude-ja.sh')
+    writeFileSync(fakeJa, ['#!/bin/sh', 'cat > /dev/null', ev({ type: 'system', subtype: 'init', session_id: 'SESSION' }), ev({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: jaReply } } }), ev({ type: 'result', subtype: 'success', is_error: false, result: jaReply, session_id: 'SESSION' })].join('\n') + '\n', { mode: 0o755 })
+    await app.evaluate((_e, { cliPath, url }) => globalThis.__shojo.store.update({ integrations: { claudeCode: { cliPath } }, voice: { enabled: true, engine: 'voicevox', language: 'ja', voicevoxUrl: url } }), { cliPath: fakeJa, url: `http://127.0.0.1:${vv.address().port}` })
+    try {
+      await avatar.click('.chat-bubble-button')
+      await avatar.fill('.bubble-compose textarea', 'Are you done?')
+      await avatar.press('.bubble-compose textarea', 'Enter')
+      await avatar.waitForSelector('.bubble-reply:has-text("Done!")', { timeout: 10_000 })
+      let src = null
+      for (let i = 0; i < 40 && src !== 'audio-file'; i++) { await sleep(100); src = await avatar.evaluate(() => window.__shojoDebug.mouthSource()) }
+      const shown = await avatar.evaluate(() => document.querySelector('.bubble-reply .bubble-text').textContent)
+      check('Japanese voice: [ja] line hidden, spoken by VOICEVOX, mouth follows the audio', shown === 'Done!' && queries[0] === 'できたよ！' && src === 'audio-file', JSON.stringify({ shown, queries, src }))
+    } catch (e) {
+      check('Japanese voice: [ja] line hidden, spoken by VOICEVOX, mouth follows the audio', false, String(e).split('\n')[0])
+    }
+    vv.close()
+    await app.evaluate(() => globalThis.__shojo.store.update({ voice: { enabled: false } }))
   }
 
   // ---- drop her near a corner: she snaps into it ---------------------------------------------

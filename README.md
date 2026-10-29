@@ -18,6 +18,14 @@ A desktop VTuber companion for Claude. **Claude-chan**, a Live2D demon girl, sit
 | <img width="170" alt="Editing code" src="docs/images/states/editing.png"><br>**Editing code** | <img width="170" alt="Running commands" src="docs/images/states/running.png"><br>**Running commands** | <img width="170" alt="Waiting for your approval" src="docs/images/states/waiting.png"><br>**Waiting for you** | <img width="170" alt="Answering in her speech bubble" src="docs/images/states/speaking.png"><br>**Answering** |
 | <img width="170" alt="Done" src="docs/images/states/success.png"><br>**Done** | <img width="170" alt="Error" src="docs/images/states/error.png"><br>**Error** | <img width="170" alt="Dancing to music" src="docs/images/states/dancing.png"><br>**Dancing to music** | <img width="170" alt="Sleepy" src="docs/images/states/sleepy.png"><br>**Sleepy** |
 
+### Skins
+
+| | |
+|:-:|:-:|
+| <img width="200" alt="Propeller cap and lollipop skin" src="docs/images/states/skin-idle.png"><br>**Propeller cap & lollipop** | <img width="200" alt="The same skin while Claude works: the propeller spins faster" src="docs/images/states/skin-working.png"><br>**…while Claude works** (the propeller spins faster) |
+
+Settings → **Appearance** → *Skin*. The accessories follow her head and body as she moves.
+
 ## Install (macOS)
 
 1. Open the repo's **Releases** page and download the newest `Claude.Shojo-*-arm64-mac.zip` (Apple Silicon, M1 or later) or `Claude.Shojo-*-mac.zip` (Intel).
@@ -44,6 +52,8 @@ Releases are built by GitHub Actions ([`.github/workflows/release.yml`](.github/
 | **Dances to music**: nods on the beat and sways to whatever your computer plays (opt-in; audio analysed locally, never recorded) | ✅ Beat tracking tested; real system-audio capture on macOS not yet confirmed |
 | Transparent always-on-top window, drag, smart click-through, size/opacity, tray, global shortcuts, launch at login | ✅ |
 | Blinking, eye tracking, breathing, idle motion, lip sync (text-driven, audio file, microphone) | ✅ |
+| **Japanese anime-girl voice**: she says each reply aloud in casual Japanese with a [VOICEVOX](https://voicevox.hiroshiba.jp/) voice (free, runs on your Mac), her mouth following the audio; or the Mac's own Japanese voice pitched up | ✅ Tested with a stand-in VOICEVOX engine; needs the VOICEVOX app for the anime voices |
+| **Skins**: Propeller cap & lollipop (cap turns and tilts with her head; the propeller spins faster while Claude works) | ✅ Recorded with her real model |
 | Anthropic API chat with your own key, instead of Claude Code | ✅ Optional |
 | Windows build | ⚙️ `npm run dist:win` configured, not built in CI yet |
 
@@ -98,6 +108,14 @@ Click the little speech bubble above her head (or double-click her, or press `Ct
 While Claude Code works (in her chat or any terminal with the hooks installed), she shows it: a thinking pose, and a **thought bubble** with an emote for thinking, reading, editing, running commands, searching, the web, waiting for your approval, done and errors. Put your own images in Settings → **Appearance** → *Open emotes folder* (one folder per state); without them she uses emoji.
 
 Also in **Appearance**: drop her near a screen corner and she **snaps into it**; with *Always on top* she stays **over full-screen apps** and on every desktop; and *Dance to music* makes her **bob and sway to whatever your computer is playing** (system audio is analysed locally; macOS asks once for Screen & System Audio Recording permission).
+
+### Her voice (Japanese)
+
+Settings → **Chat** → *Speak replies aloud*. With *Language: Japanese*, Claude adds a short casual Japanese version of each reply; the bubble keeps your language and she says the Japanese out loud.
+
+- **Anime voices:** install the free [VOICEVOX](https://voicevox.hiroshiba.jp/) app and keep it open; pick a voice in Settings → Chat (default: 春日部つむぎ). Each VOICEVOX character has its own terms; credit it (e.g. “VOICEVOX:春日部つむぎ”) if you publish recordings.
+- **Without VOICEVOX:** choose *System voice*: the Mac's Japanese voice (Kyoko / O-ren), pitched up.
+- *Say hello* tests it.
 
 ### Anthropic API instead (optional)
 

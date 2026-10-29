@@ -1,7 +1,7 @@
 import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, net, protocol, safeStorage, session, shell, type IpcMainInvokeEvent, type Tray } from 'electron'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -17,6 +17,8 @@ import { HookInstaller, findOnPath, type HookRuntime } from './hookInstaller'
 import { buildAvatarMenu, createTray, refreshTray, type MenuActions } from './menus'
 import { ModelLibrary } from './modelLibrary'
 import { EmoteLibrary } from './emotes'
+import { Voicevox } from './voicevox'
+import { JA_VOICE_PROMPT } from '@shared/voice'
 import { claudeUserSettingsPath, resolveInside, shojoHome } from './paths'
 import { SecretStore } from './secrets'
 import { SettingsStore } from './settingsStore'
@@ -228,6 +230,32 @@ function installBundledModel(): void {
     if (firstInstall || !active || !library.get(active)) store.update({ avatar: { activeModelId: model.id } })
   } catch (e) {
     console.error('[models] could not install the bundled model:', e)
+  }
+}
+
+/** Ask Claude for a Japanese line to speak when her Japanese voice is on. */
+function voicePrompt(): string {
+  const v = store.get().voice
+  return v.enabled && v.language === 'ja' ? JA_VOICE_PROMPT : ''
+}
+
+const voiceFiles: string[] = []
+/** Speak `text` with VOICEVOX; returns a shojo://audio URL for the avatar to play. */
+async function synthesize(text: string): Promise<{ url?: string; error?: string }> {
+  const v = store.get().voice
+  try {
+    const wav = await new Voicevox(v.voicevoxUrl).synthesize(text.slice(0, 600), { speaker: v.speaker, speed: v.speed, pitch: v.pitch })
+    const file = join(tmpdir(), `claude-shojo-voice-${randomBytes(6).toString('hex')}.wav`)
+    writeFileSync(file, wav)
+    voiceFiles.push(file)
+    // keep the last few clips; older ones are removed
+    while (voiceFiles.length > 5) rmSync(voiceFiles.shift()!, { force: true })
+    const token = randomBytes(12).toString('hex')
+    audioFiles.set(token, file)
+    return { url: `shojo://audio/${token}` }
+  } catch (e) {
+    const msg = (e as Error).message
+    return { error: /fetch failed|ECONNREFUSED|abort/i.test(msg) ? 'VOICEVOX is not running. Open the VOICEVOX app (or switch to the system voice in Settings → Chat).' : msg }
   }
 }
 
@@ -447,6 +475,18 @@ const handlers: { [C in InvokeChannel]: Handler<C> } = {
     const err = await shell.openPath(script)
     return err ? { error: err } : {}
   },
+  'voice:status': async () => {
+    const version = await new Voicevox(store.get().voice.voicevoxUrl).version()
+    return { voicevox: version }
+  },
+  'voice:styles': async () => {
+    try {
+      return { styles: await new Voicevox(store.get().voice.voicevoxUrl).styles() }
+    } catch (e) {
+      return { styles: [], error: (e as Error).message }
+    }
+  },
+  'voice:synthesize': (_e, text) => synthesize(String(text)),
   'emotes:list': () => emotes.list(),
   'emotes:openFolder': () => void shell.openPath(emotes.ensureUserFolders()),
   'app:pickFolder': async (e) => {
@@ -547,11 +587,17 @@ app.whenReady().then(async () => {
   secrets = new SecretStore(join(userData, 'secrets.json'), safeStorage)
   apiChat = new ChatService(
     () => secrets.getApiKey(),
-    () => store.get().integrations.anthropic
+    () => store.get().integrations.anthropic,
+    undefined,
+    voicePrompt
   )
   ccChat = new ClaudeCodeChat(
     () => store.get().integrations.claudeCode,
-    (chatSessionId) => store.update({ integrations: { claudeCode: { chatSessionId } } })
+    (chatSessionId) => store.update({ integrations: { claudeCode: { chatSessionId } } }),
+    undefined,
+    undefined,
+    undefined,
+    voicePrompt
   )
   for (const c of [apiChat, ccChat] as Array<ChatService | ClaudeCodeChat>) {
     c.on('message', (m) => broadcast('chat:message', m))

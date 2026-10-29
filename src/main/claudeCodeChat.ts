@@ -141,8 +141,9 @@ export function chatTarget(cfg: ClaudeCodeSettings, latest: ClaudeSession | null
 
 export type Spawner = (cmd: string, args: string[], opts: { cwd: string; env: NodeJS.ProcessEnv }) => ChildProcessWithoutNullStreams
 
-export function buildClaudeArgs(cfg: ClaudeCodeSettings, resume: string | null = cfg.chatSessionId): string[] {
-  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--append-system-prompt', COMPANION_SYSTEM_PROMPT]
+export function buildClaudeArgs(cfg: ClaudeCodeSettings, resume: string | null = cfg.chatSessionId, extraPrompt = ''): string[] {
+  const system = extraPrompt ? `${COMPANION_SYSTEM_PROMPT}\n\n${extraPrompt}` : COMPANION_SYSTEM_PROMPT
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--append-system-prompt', system]
   if (cfg.chatPermissionMode !== 'default') args.push('--permission-mode', cfg.chatPermissionMode)
   if (cfg.chatModel) args.push('--model', cfg.chatModel)
   if (resume) args.push('--resume', resume)
@@ -169,7 +170,9 @@ export class ClaudeCodeChat extends EventEmitter<ChatServiceEvents> {
     private readonly saveSessionId: (id: string | null) => void,
     private readonly locate: (override: string) => Promise<{ path: string | null; env: NodeJS.ProcessEnv }> = findClaudeCli,
     private readonly spawner: Spawner = (cmd, args, opts) => spawn(cmd, args, { ...opts, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }),
-    private readonly findLatest: () => ClaudeSession | null = () => latestClaudeSession()
+    private readonly findLatest: () => ClaudeSession | null = () => latestClaudeSession(),
+    /** Extra system-prompt text (the Japanese voice line instruction). */
+    private readonly getExtraPrompt: () => string = () => ''
   ) {
     super()
   }
@@ -241,7 +244,7 @@ export class ClaudeCodeChat extends EventEmitter<ChatServiceEvents> {
 
     let child: ChildProcessWithoutNullStreams
     try {
-      child = this.spawner(path, buildClaudeArgs(cfg, resume), { cwd, env })
+      child = this.spawner(path, buildClaudeArgs(cfg, resume, this.getExtraPrompt()), { cwd, env })
     } catch (e) {
       return this.fail(`Could not start Claude Code: ${(e as Error).message}`, sessionId)
     }

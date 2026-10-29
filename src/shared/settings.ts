@@ -103,6 +103,23 @@ export const SettingsSchema = z.object({
         .prefault({})
     })
     .prefault({}),
+  /** Her voice: replies read aloud (VOICEVOX anime voices, or the system's Japanese voice). */
+  voice: z
+    .object({
+      enabled: bool(false),
+      engine: z.enum(['voicevox', 'system']).catch('voicevox').default('voicevox'),
+      /** ja: Claude adds a Japanese line and she says that; same: she reads the reply itself. */
+      language: z.enum(['ja', 'same']).catch('ja').default('ja'),
+      voicevoxUrl: z.string().max(200).catch('http://127.0.0.1:50021').default('http://127.0.0.1:50021'),
+      /** VOICEVOX style id (8 = 春日部つむぎ ノーマル in current VOICEVOX). */
+      speaker: z.number().int().min(0).max(10000).catch(8).default(8),
+      speed: num(0.5, 2, 1.1),
+      pitch: num(-0.15, 0.15, 0.04),
+      /** System voice name ('' = the first Japanese voice). */
+      systemVoice: z.string().max(200).catch('').default(''),
+      systemPitch: num(0.5, 2, 1.6)
+    })
+    .prefault({}),
   modelConfigs: z.record(z.string(), ModelConfigSchema).catch({}).default({}),
   shortcuts: z
     .object(
