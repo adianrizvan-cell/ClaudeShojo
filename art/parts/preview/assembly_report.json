@@ -1,0 +1,247 @@
+{
+  "canvas": [
+    2208,
+    2048
+  ],
+  "canvas_per_reference_px": 2.0,
+  "reference_offset": [
+    72.0,
+    0.0
+  ],
+  "layers": [
+    {
+      "name": "front hair",
+      "placement": "matched",
+      "scale_drawing_to_canvas": 2.0,
+      "visible_in_reference": 1.0,
+      "match_mse": 2224.6,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "eyebrow-l",
+      "placement": "rule: 0.9 \u00d7 eye width, centred above the eye, 0.45 \u00d7 eye height above the lashes (hidden under the bangs in the reference)",
+      "scale_drawing_to_canvas": 0.968,
+      "visible_in_reference": null,
+      "match_mse": null,
+      "needs_review": true,
+      "notes": []
+    },
+    {
+      "name": "eyebrow-r",
+      "placement": "rule: 0.9 \u00d7 eye width, centred above the eye, 0.45 \u00d7 eye height above the lashes (hidden under the bangs in the reference)",
+      "scale_drawing_to_canvas": 0.963,
+      "visible_in_reference": null,
+      "match_mse": null,
+      "needs_review": true,
+      "notes": []
+    },
+    {
+      "name": "eye close-l",
+      "placement": "same drawing layout as the open eye",
+      "scale_drawing_to_canvas": 0.801,
+      "visible_in_reference": null,
+      "match_mse": null,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "eye close-r",
+      "placement": "same drawing layout as the open eye",
+      "scale_drawing_to_canvas": 0.793,
+      "visible_in_reference": null,
+      "match_mse": null,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "eyelash-l",
+      "placement": "matched (whole eye)",
+      "scale_drawing_to_canvas": 0.801,
+      "visible_in_reference": 0.886,
+      "match_mse": 1674.8,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "irides-l",
+      "placement": "matched (whole eye)",
+      "scale_drawing_to_canvas": 0.801,
+      "visible_in_reference": 0.886,
+      "match_mse": 1674.8,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "eyewhite-l",
+      "placement": "matched (whole eye)",
+      "scale_drawing_to_canvas": 0.801,
+      "visible_in_reference": 0.886,
+      "match_mse": 1674.8,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "eyelash-r",
+      "placement": "matched (whole eye)",
+      "scale_drawing_to_canvas": 0.793,
+      "visible_in_reference": 0.995,
+      "match_mse": 1588.4,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "irides-r",
+      "placement": "matched (whole eye)",
+      "scale_drawing_to_canvas": 0.793,
+      "visible_in_reference": 0.995,
+      "match_mse": 1588.4,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "eyewhite-r",
+      "placement": "matched (whole eye)",
+      "scale_drawing_to_canvas": 0.793,
+      "visible_in_reference": 0.995,
+      "match_mse": 1588.4,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "mouth open",
+      "placement": "rule: as wide as the closed mouth, opening downward from it (drawn at twice that width on its own canvas)",
+      "scale_drawing_to_canvas": 0.491,
+      "visible_in_reference": null,
+      "match_mse": null,
+      "needs_review": true,
+      "notes": []
+    },
+    {
+      "name": "mouth close",
+      "placement": "matched",
+      "scale_drawing_to_canvas": 1.012,
+      "visible_in_reference": 1.0,
+      "match_mse": 2462.9,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "headwear-l",
+      "placement": "matched",
+      "scale_drawing_to_canvas": 1.309,
+      "visible_in_reference": 0.605,
+      "match_mse": 464.5,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "headwear-r",
+      "placement": "matched",
+      "scale_drawing_to_canvas": 1.309,
+      "visible_in_reference": 0.591,
+      "match_mse": 391.6,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "face",
+      "placement": "matched",
+      "scale_drawing_to_canvas": 1.277,
+      "visible_in_reference": 0.244,
+      "match_mse": 1919.3,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "neck",
+      "placement": "same drawing as the clothing",
+      "scale_drawing_to_canvas": 2.0,
+      "visible_in_reference": null,
+      "match_mse": null,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "topwear",
+      "placement": "matched",
+      "scale_drawing_to_canvas": 2.0,
+      "visible_in_reference": 0.872,
+      "match_mse": 401.3,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "back hair",
+      "placement": "silhouette fit",
+      "scale_drawing_to_canvas": 3.6,
+      "visible_in_reference": null,
+      "match_mse": null,
+      "needs_review": false,
+      "notes": [
+        "covers 66% of the hair no other layer explains; 53 px on the backdrop; crown hidden under the front hair"
+      ]
+    },
+    {
+      "name": "wings-l",
+      "placement": "matched (may extend past the picture edge)",
+      "scale_drawing_to_canvas": 1.658,
+      "visible_in_reference": 0.814,
+      "match_mse": 2006.3,
+      "needs_review": false,
+      "notes": []
+    },
+    {
+      "name": "wings-r",
+      "placement": "matched (may extend past the picture edge)",
+      "scale_drawing_to_canvas": 1.638,
+      "visible_in_reference": 0.83,
+      "match_mse": 2147.9,
+      "needs_review": false,
+      "notes": []
+    }
+  ],
+  "notes": [
+    "front_hair: 2 enclosed background pocket(s) removed (5314 px)",
+    "front_hair: 3 stray speck(s) removed",
+    "eyes_closed: 8 stray speck(s) removed",
+    "eyes_open: 28 stray speck(s) removed",
+    "eye l: lash samples 130/208, lid samples 62/126",
+    "eye r: lash samples 146/217, lid samples 89/104",
+    "mouth_open: 1 stray speck(s) removed",
+    "mouth_closed: 1 stray speck(s) removed",
+    "body: 1 stray speck(s) removed",
+    "back_hair: 4 enclosed background pocket(s) removed (2285 px)",
+    "wings: 235 stray speck(s) removed"
+  ],
+  "clipping": {
+    "irides-l": "eyewhite-l",
+    "irides-r": "eyewhite-r"
+  },
+  "states": [
+    "eye close-l",
+    "eye close-r",
+    "mouth open"
+  ],
+  "manifest": "/home/user/ClaudeShojo/tools/art-pipeline/layer_manifest_psd2live.json",
+  "parts_dir": "/home/user/ClaudeShojo/art/parts/raw",
+  "generated": [],
+  "drawn_parts": true,
+  "rule_placed": [
+    "eyebrow-l",
+    "eyebrow-r",
+    "mouth open"
+  ],
+  "placement": [
+    2.0,
+    [
+      72.0,
+      0.0
+    ]
+  ],
+  "content_limits": {
+    "min_coverage": 0.9,
+    "max_mae": 30.0,
+    "holes_are_errors": false
+  }
+}

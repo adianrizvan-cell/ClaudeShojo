@@ -1,0 +1,290 @@
+{
+  "counts": {
+    "pass": 16,
+    "warn": 5,
+    "fail": 0
+  },
+  "layers": {
+    "front hair": {
+      "status": "warn",
+      "reasons": [
+        "warn: moving it 33px opens 4659 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
+      ],
+      "metrics": {
+        "area": 909860,
+        "islands": 1,
+        "soft_edge_ratio": 6.255,
+        "hidden_px": 0,
+        "motion_holes_px": 4659,
+        "motion_holes_share": 0.0051
+      }
+    },
+    "eyebrow-l": {
+      "status": "warn",
+      "reasons": [
+        "warn: placed by proportion (not visible in the reference): review its position"
+      ],
+      "metrics": {
+        "area": 2422,
+        "islands": 1,
+        "soft_edge_ratio": 3.354,
+        "hidden_px": 2354,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "eyebrow-r": {
+      "status": "warn",
+      "reasons": [
+        "warn: placed by proportion (not visible in the reference): review its position"
+      ],
+      "metrics": {
+        "area": 2406,
+        "islands": 1,
+        "soft_edge_ratio": 3.244,
+        "hidden_px": 1317,
+        "detail_visible": 12.21,
+        "detail_hidden": 20.59,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "eye close-l": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 6584,
+        "islands": 2,
+        "soft_edge_ratio": 61.286
+      }
+    },
+    "eye close-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 6253,
+        "islands": 2,
+        "soft_edge_ratio": 60.105
+      }
+    },
+    "eyelash-l": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 8885,
+        "islands": 2,
+        "soft_edge_ratio": 6.866,
+        "hidden_px": 2148,
+        "detail_visible": 22.78,
+        "detail_hidden": 21.81,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "irides-l": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 6527,
+        "islands": 1,
+        "soft_edge_ratio": 1.085,
+        "hidden_px": 230,
+        "detail_visible": 14.42,
+        "detail_hidden": NaN,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "eyewhite-l": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 9057,
+        "islands": 2,
+        "soft_edge_ratio": 1.189,
+        "hidden_px": 6921,
+        "detail_visible": 4.55,
+        "detail_hidden": 1.53,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "eyelash-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 8575,
+        "islands": 1,
+        "soft_edge_ratio": 9.089,
+        "hidden_px": 83,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "irides-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 7005,
+        "islands": 1,
+        "soft_edge_ratio": 2.277,
+        "hidden_px": 245,
+        "detail_visible": 10.75,
+        "detail_hidden": NaN,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "eyewhite-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 8861,
+        "islands": 1,
+        "soft_edge_ratio": 2.558,
+        "hidden_px": 7270,
+        "detail_visible": 2.94,
+        "detail_hidden": 0.84,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "mouth open": {
+      "status": "warn",
+      "reasons": [
+        "warn: placed by proportion (not visible in the reference): review its position"
+      ],
+      "metrics": {
+        "area": 10136,
+        "islands": 1,
+        "soft_edge_ratio": 33.006
+      }
+    },
+    "mouth close": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 1034,
+        "islands": 1,
+        "soft_edge_ratio": 13.67,
+        "hidden_px": 0,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "headwear-l": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 45115,
+        "islands": 1,
+        "soft_edge_ratio": 3.43,
+        "hidden_px": 18021,
+        "detail_visible": 5.33,
+        "detail_hidden": 2.98,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "headwear-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 45166,
+        "islands": 1,
+        "soft_edge_ratio": 3.353,
+        "hidden_px": 18703,
+        "detail_visible": 5.49,
+        "detail_hidden": 3.1,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "face": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 486543,
+        "islands": 1,
+        "soft_edge_ratio": 5.016,
+        "hidden_px": 342928,
+        "detail_visible": 1.42,
+        "detail_hidden": 2.66,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "neck": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 34900,
+        "islands": 1,
+        "soft_edge_ratio": 4.949,
+        "hidden_px": 26172,
+        "detail_visible": 3.94,
+        "detail_hidden": 2.57,
+        "motion_holes_px": 0,
+        "motion_holes_share": 0.0
+      }
+    },
+    "topwear": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 953797,
+        "islands": 1,
+        "soft_edge_ratio": 5.05,
+        "hidden_px": 122545,
+        "detail_visible": 4.23,
+        "detail_hidden": 4.1,
+        "motion_holes_px": 1406,
+        "motion_holes_share": 0.0015
+      }
+    },
+    "back hair": {
+      "status": "warn",
+      "reasons": [
+        "warn: moving it 33px opens 9793 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
+      ],
+      "metrics": {
+        "area": 1982529,
+        "islands": 1,
+        "soft_edge_ratio": 7.963,
+        "hidden_px": 1779603,
+        "detail_visible": 3.12,
+        "detail_hidden": 1.94,
+        "motion_holes_px": 9793,
+        "motion_holes_share": 0.0049
+      }
+    },
+    "wings-l": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 135562,
+        "islands": 1,
+        "soft_edge_ratio": 3.381,
+        "hidden_px": 20478,
+        "detail_visible": 8.89,
+        "detail_hidden": 8.21,
+        "motion_holes_px": 684,
+        "motion_holes_share": 0.005
+      }
+    },
+    "wings-r": {
+      "status": "pass",
+      "reasons": [],
+      "metrics": {
+        "area": 132395,
+        "islands": 1,
+        "soft_edge_ratio": 3.468,
+        "hidden_px": 19979,
+        "detail_visible": 9.25,
+        "detail_hidden": 9.08,
+        "motion_holes_px": 566,
+        "motion_holes_share": 0.0043
+      }
+    }
+  }
+}

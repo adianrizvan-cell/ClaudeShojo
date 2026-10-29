@@ -47,10 +47,11 @@ def main(argv=None) -> int:
     r_ = sub.add_parser("pipeline", help="Resumable audit → decompose → preview → validate → rig, with provider fallback")
     r_.add_argument("image", type=Path)
     r_.add_argument("--work", type=Path, default=Path("art/work/pipeline"), help="working folder (state.json, PSD, previews)")
-    r_.add_argument("--providers", default="see-through,classical", help="decomposers to try, in order")
+    r_.add_argument("--providers", default="parts,see-through,classical", help="layer sources to try, in order")
     r_.add_argument("--inpainter", default="auto", help="auto (learned model if its weights are verified, else telea), lama-zoo, iopaint-lama or telea")
     r_.add_argument("--scale", type=int, default=2)
     r_.add_argument("--import-psd", type=Path, help="decomposition PSD made elsewhere (used by the psd-import provider)")
+    r_.add_argument("--parts", type=Path, help="folder of separately drawn parts (parts provider; default: art/parts/raw next to the source)")
     r_.add_argument("--until", choices=["audit", "decompose", "preview", "validate", "rig"])
     r_.add_argument("--force", action="append", default=[], help="re-run this stage even if cached (repeatable)")
     r_.add_argument("--status", action="store_true", help="only print the recorded state")
@@ -119,6 +120,8 @@ def main(argv=None) -> int:
         opts = {"providers": [x.strip() for x in args.providers.split(",") if x.strip()], "inpainter": args.inpainter, "scale": args.scale}
         if args.import_psd:
             opts["import_psd"] = str(args.import_psd)
+        if args.parts:
+            opts["parts_dir"] = str(args.parts)
         pl = Pipeline(args.image, args.work, opts)
         code = 0 if args.status else pl.run(until=args.until, force=args.force)
         print(f"state: {pl.state_path}")

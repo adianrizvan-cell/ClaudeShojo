@@ -1,4 +1,4 @@
-"""Resumable pipeline: audit → decompose → preview → validate → qc → export → rig.
+"""Resumable pipeline: audit → decompose → preview → validate → qc → export → motion → rig.
 
 Every stage records its status, inputs fingerprint, outputs (with sha256) and errors in
 `<work>/state.json`, written after each transition. On a re-run a stage is skipped when
@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw
 
 from .providers import DECOMPOSERS
 
-STAGES = ["audit", "decompose", "preview", "validate", "qc", "export", "rig"]
+STAGES = ["audit", "decompose", "preview", "validate", "qc", "export", "motion", "rig"]
 MAX_HISTORY = 20
 
 
@@ -60,7 +60,7 @@ class Pipeline:
     def __init__(self, source: Path, work: Path, opts: Optional[dict] = None, log: Callable[[str], None] = print):
         self.source = Path(source)
         self.work = Path(work)
-        self.opts = {"providers": ["see-through", "classical"], "scale": 2, "inpainter": "auto", "states": "procedural", **(opts or {})}
+        self.opts = {"providers": ["parts", "see-through", "classical"], "scale": 2, "inpainter": "auto", "states": "procedural", **(opts or {})}
         self.log = log
         self.state_path = self.work / "state.json"
         self.state = json.loads(self.state_path.read_text()) if self.state_path.exists() else {"stages": {}}
@@ -85,11 +85,12 @@ class Pipeline:
         upstream = {s: self.state["stages"].get(s, {}).get("outputs", {}) for s in STAGES[: STAGES.index(name)]}
         used = {
             "audit": [],
-            "decompose": ["providers", "scale", "inpainter", "states", "import_psd", "hires"],
+            "decompose": ["providers", "scale", "inpainter", "states", "import_psd", "hires", "parts_dir", "canvas_scale"],
             "preview": [],
             "validate": [],
             "qc": [],
             "export": [],
+            "motion": ["motion_seconds"],
             "rig": ["psd2live"],
         }[name]
         return _fingerprint(src, code_version(), {k: self.opts.get(k) for k in used}, upstream)
@@ -160,7 +161,7 @@ class Pipeline:
                 attempts.append({"provider": name, "result": "unknown provider"})
                 continue
             p = DECOMPOSERS[name]()
-            a = p.available(dict(self.opts))
+            a = p.available({**self.opts, "source": str(self.source)})
             if not a.ok:
                 attempts.append({"provider": name, "result": "unavailable", "reason": a.reason})
                 self.log(f"  · {name}: unavailable ({a.reason})")
@@ -174,8 +175,12 @@ class Pipeline:
                 continue
             # Gate: a provider whose layers don't reproduce the source is treated as failed.
             w, h, layers = read_psd_layers(out)
-            c = content_checks(w, h, layers, self.source)
-            if c["coverage"] < 0.98 or c["mean_abs_error"] > 12:
+            lim = report.get("content_limits", {})
+            placement = tuple(report["placement"]) if report.get("placement") else None
+            if placement:
+                placement = (placement[0], tuple(placement[1]))
+            c = content_checks(w, h, layers, self.source, placement)
+            if c["coverage"] < lim.get("min_coverage", 0.98) or c["mean_abs_error"] > lim.get("max_mae", 12):
                 attempts.append({"provider": name, "result": "rejected", "reason": f"coverage {c['coverage']}, mean error {c['mean_abs_error']}"})
                 self.log(f"  · {name}: output rejected (coverage {c['coverage']}, error {c['mean_abs_error']}); trying the next provider")
                 continue
@@ -197,7 +202,9 @@ class Pipeline:
         from .validate import validate
 
         manifest = self.state["stages"]["decompose"]["info"]["manifest"]
-        r = validate(self._psd(), Path(manifest), source=self.source)
+        rep = json.loads((self.work / "decompose_report.json").read_text())
+        placement = (rep["placement"][0], tuple(rep["placement"][1])) if rep.get("placement") else None
+        r = validate(self._psd(), Path(manifest), source=self.source, placement=placement, **rep.get("content_limits", {}))
         j = self.work / "validate.json"
         j.write_text(json.dumps(r, indent=2))
         # Canvas size is fixed by --scale; everything else means the layers aren't usable.
@@ -210,8 +217,10 @@ class Pipeline:
         from .common import read_psd_layers
         from .validate import _is_state_layer
 
+        from .common import clipped_on_canvas
+
         W, H, raw = read_psd_layers(self._psd())
-        layers = {l.name: l.on_canvas(W, H) for l in raw}
+        layers = clipped_on_canvas(raw, W, H)  # irides only where their eye white is
         order = [l.name for l in raw]
         states = [n for n in order if _is_state_layer(n)]
         return W, H, layers, order, states
@@ -221,7 +230,8 @@ class Pipeline:
 
         W, H, layers, order, states = self._neutral_layers()
         report = json.loads((self.work / "decompose_report.json").read_text())
-        res = check_layers(layers, order, states, generated=report.get("generated", []))
+        res = check_layers(layers, order, states, generated=report.get("generated", []), rule_placed=report.get("rule_placed", []),
+                           content_rules=not report.get("drawn_parts", False))
         s = summary(res)
         j = self.work / "qc.json"
         j.write_text(json.dumps(s, indent=2))
@@ -274,6 +284,13 @@ class Pipeline:
         m.write_text(json.dumps(manifest, indent=2))
         return {"outputs": [m, *files], "layers": len(entries), "failed": failed}
 
+    def _stage_motion(self) -> dict:
+        from .motion import render
+
+        out = self.work / "preview" / f"{self.source.stem}_motion.mp4"
+        info = render(self._psd(), out, seconds=float(self.opts.get("motion_seconds", 8.0)))
+        return {"outputs": [out], **info, "note": "rigid per-layer transforms only: NOT a Live2D rig"}
+
     def _stage_rig(self) -> dict:
         failed = self.state["stages"].get("qc", {}).get("info", {}).get("failed", [])
         if failed:
@@ -317,7 +334,10 @@ def psd_preview(psd: Path, source: Path, out_dir: Path, stem: str) -> List[Path]
     from .decompose import _palette
     from .validate import _is_state_layer
 
+    from .common import clipped_on_canvas
+
     W, H, layers = read_psd_layers(psd)
+    canv = clipped_on_canvas(layers, W, H)
     out_dir.mkdir(parents=True, exist_ok=True)
     src = np.asarray(Image.open(source).convert("RGB").resize((W, H), Image.LANCZOS)).astype(np.float32)
     neutral = [l for l in layers if l.visible and not _is_state_layer(l.name)]
@@ -325,7 +345,7 @@ def psd_preview(psd: Path, source: Path, out_dir: Path, stem: str) -> List[Path]
     own = np.zeros_like(src)
     hit = np.zeros((H, W), bool)
     for l in neutral:  # top → bottom: the first layer to cover a pixel owns it
-        a = (l.on_canvas(W, H)[..., 3] > 127) & ~hit
+        a = (canv[l.name][..., 3] > 127) & ~hit
         own[a] = cols[l.name]
         hit |= a
     im = Image.fromarray((src * 0.35 + own * 0.65).astype(np.uint8))
@@ -344,7 +364,7 @@ def psd_preview(psd: Path, source: Path, out_dir: Path, stem: str) -> List[Path]
     chk = Image.fromarray(np.stack([chk] * 3, -1))
     dr = ImageDraw.Draw(sheet)
     for i, l in enumerate(layers):
-        L = Image.fromarray(l.on_canvas(W, H), "RGBA").resize((T, T), Image.LANCZOS)
+        L = Image.fromarray(canv[l.name], "RGBA").resize((T, T), Image.LANCZOS)
         tile = chk.copy()
         tile.paste(L, (0, 0), L)
         x, y = i % n_cols * T, i // n_cols * (T + 18)

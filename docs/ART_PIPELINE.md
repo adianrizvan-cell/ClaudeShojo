@@ -2,7 +2,7 @@
 
 Goal: turn the existing design (`art/source/claude-chan_bust.webp`) into a professionally layered PSD, then into a rigged Cubism model that the app’s existing Live2D renderer loads. **AI tools speed up separation and inpainting; they do not produce a rig-ready PSD on their own, and nothing produces the rig.** Every stage below says what is automated, what is assisted, and what is manual.
 
-> **Status today (honest):** see [DECOMPOSITION_AUDIT.md](DECOMPOSITION_AUDIT.md). The automatic pipeline runs end to end (`python -m shojo_art pipeline art/source/claude-chan_bust.webp`), but its new QC stage **fails 15 of 25 layers**: mis-cut eye parts, smeared or flat reconstruction, and holes revealed by motion. Rigging is blocked until they pass. The earlier "READY" verdict only checked that the layers composite back into the source, and was misleading. **No rigged model exists.** A learned segmenter and inpainter (EfficientSAM-Ti and LaMa, about 141 MB, Apache-2.0) are wired in, but they wait for your approval to download the weights.
+> **Status today (honest):** your separately drawn parts (`art/parts/raw`) are cut out, split into 21 rig layers and placed on your reference. The result is a 2208×2048 layered PSD, plus full-canvas PNGs and a manifest. QC passes with 5 review warnings: eyebrows and open mouth placed by proportion, small gaps when the hair layers move. See [art/parts/README.md](../art/parts/README.md) and §6. **No rigged model exists.** The `rig` stage waits for approval to build PSD2Live ([PSD2LIVE.md](PSD2LIVE.md)). The earlier automatic decomposition of the flat image is kept as a fallback provider; its audit is in [DECOMPOSITION_AUDIT.md](DECOMPOSITION_AUDIT.md).
 ---
 
 ## 0. Is the image suitable? (done, `art/audit/`)
@@ -148,7 +148,7 @@ python -m shojo_art models list          # optional weights: licence, macOS note
 python -m shojo_art models fetch ID      # download + hash check; never runs anything
 ```
 
-**Stages:** audit → decompose → preview → validate → qc → export → rig.
+**Stages:** audit → decompose (layer source) → preview → validate → qc → export → motion → rig.
 - Each stage records its status, an input fingerprint, its outputs with sha256 hashes, and any error and traceback in `<work>/state.json`. The file is written after every transition.
 - A re-run skips stages whose inputs are unchanged and whose outputs are intact. After a failure (crash, full disk, a provider error) the re-run starts at the failed stage.
 - Changing options or damaging an output re-runs that stage and everything after it.
@@ -180,7 +180,20 @@ python -m shojo_art models fetch ID      # download + hash check; never runs any
 | Inpainting | IOPaint + anime-manga LaMa | `--device mps` supported | Apache-2.0 (repo archived Aug 2025) | Drop-in for hidden areas (wired as `iopaint-lama`) |
 | Expression states | LivePortrait | Humans mode on Apple Silicon with `PYTORCH_ENABLE_MPS_FALLBACK=1`, ~20× slower than an RTX 4090 | MIT code; InsightFace detector non-commercial only | Trained on real faces, anime unsupported upstream; the procedural states stay the default |
 
-## 6. Sources
+## 6. Separately drawn parts (the default layer source)
+
+When `art/parts/raw/` (or `--parts DIR`) holds one drawing per part, the `parts` provider runs first (`--providers parts,see-through,classical`).
+
+| Step | Module | What it does | Verified on your drawings |
+|---|---|---|---|
+| Cut out | `cutout.py` | Solid parts: background flood from the border, gaps ≤ 4 px sealed, enclosed background pockets removed. Edge alpha by colour unmixing, with a residual check. Overlays (lid shading, blush, mouth glow): colour-to-alpha, so shading stays semi-transparent. Baked-in checkerboards are recognised. | All 11 drawings; 264 checkerboard crumbs removed from the wings |
+| Split | `parts.py`, `eyes.py` | L/R by the emptiest middle column; neck from clothing where the neck widens. Each open eye becomes eye white / iris / lashes: lid curves fitted to the lash bottom edge and lower lid; iris = ellipse inside the opening; the hidden iris is completed by polar interpolation and the eye white behind it by row interpolation. | Both eyes; the neutral composite reproduces the drawing (mean error < 6/255) |
+| Place | `align.py`, `assemble.py` | Front-to-back, occlusion-aware matching (FFT masked SSD, coarse then fine). Visible-skin coverage for the face; silhouette fit for the back hair; same-layout and proportion rules for the rest. Every layer records its method. | Front hair and body at identity; left/right scales agree within 4% |
+| Write | `assemble.write_psd` | Ordered PSD with clipping masks (irides clipped by eye whites); canvas widened for the wing tips | psd-tools round-trip |
+| Check | `validate`, `qc` | Coverage against the reference 93.8%, mean error 16.8/255 (redrawn parts differ in detail). QC 16 pass / 5 warn / 0 fail. | `art/parts/preview/` |
+| Preview | `motion.py` | Labelled rigid-motion video: blink and talk with your state drawings | `art/parts/preview/motion_preview.mp4` |
+
+## 7. Sources
 - IOPaint: <https://github.com/Sanster/IOPaint>; LaMa weights URLs/MD5 from `iopaint/model/lama.py`
 - LivePortrait: <https://github.com/KlingTeam/LivePortrait> (LICENSE notes on InsightFace)
 - SAM 2: <https://github.com/facebookresearch/sam2>

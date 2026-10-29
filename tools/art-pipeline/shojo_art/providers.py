@@ -292,7 +292,53 @@ class SeeThroughDecomposer(Decomposer):
         return {**r, "manifest": str(self.manifest), "raw_psd": str(new[-1])}
 
 
-DECOMPOSERS: Dict[str, Callable[[], Decomposer]] = {"see-through": SeeThroughDecomposer, "psd-import": ImportPSDDecomposer, "classical": ClassicalDecomposer}
+class PartsAssembler(Decomposer):
+    """Separately drawn parts (one image per part, white or checkerboard background) cut
+    out, split into rig layers and placed on the source composition (assemble.py)."""
+
+    name = "parts"
+    tested = "real drawings of this character: all 21 layers placed; composite covers 94% of the source"
+    required = ("front_hair", "face", "eyes_open", "mouth_closed", "body")
+
+    def _dir(self, source: Optional[Path], opts) -> Optional[Path]:
+        if opts.get("parts_dir"):
+            return Path(opts["parts_dir"])
+        if source is not None:
+            guess = Path(source).resolve().parent.parent / "parts" / "raw"  # art/source → art/parts/raw
+            if guess.exists():
+                return guess
+        return None
+
+    def available(self, opts):
+        d = self._dir(Path(opts["source"]) if opts.get("source") else None, opts)
+        if d is None or not d.exists():
+            return Availability(False, "no drawn parts (art/parts/raw or --parts)")
+        missing = [r for r in self.required if not list(d.glob(r + ".*"))]
+        if missing:
+            return Availability(False, f"{d} lacks: {', '.join(missing)}")
+        return Availability(True)
+
+    def run(self, source, out_psd, opts):
+        from .assemble import assemble, report, write_psd
+
+        d = self._dir(source, opts)
+        asm = assemble(d, source, k=float(opts.get("canvas_scale", 2.0)), log=lambda *_: None)
+        write_psd(asm, out_psd)
+        rep = report(asm)
+        return {
+            **rep,
+            "manifest": str(self.manifest),
+            "parts_dir": str(d),
+            "generated": [],  # every pixel comes from the drawings
+            "drawn_parts": True,
+            "rule_placed": [l["name"] for l in rep["layers"] if l["needs_review"]],
+            "placement": [asm.k, list(asm.offset)],
+            # drawn separately, so they differ from the source in detail; holes are as drawn
+            "content_limits": {"min_coverage": 0.90, "max_mae": 30.0, "holes_are_errors": False},
+        }
+
+
+DECOMPOSERS: Dict[str, Callable[[], Decomposer]] = {"parts": PartsAssembler, "see-through": SeeThroughDecomposer, "psd-import": ImportPSDDecomposer, "classical": ClassicalDecomposer}
 
 
 def describe(opts: Optional[dict] = None) -> list:

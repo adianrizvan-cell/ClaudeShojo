@@ -1,46 +1,112 @@
 {
   "character": "Claude-chan",
   "source": "art/source/claude-chan_bust.webp",
-  "notes": "Layer names for the automated path (shojo_art decompose → PSD2Live auto-rig). Names follow the See-through / PSD2Live classifier; -l/-r are the character's own sides. Numbered 'front hair N-l/-r' are individual side locks. 'solid' parts must have no enclosed holes. min_height is 2000 because the source is 1024 px and is resampled ×2 (more pixels, not more detail).",
-  "canvas": { "min_height": 2000, "recommended_height": 4096 },
+  "notes": "Layer names for the automated path (shojo_art decompose \u2192 PSD2Live auto-rig). Names follow the See-through / PSD2Live classifier; -l/-r are the character's own sides. Numbered 'front hair N-l/-r' are individual side locks. 'solid' parts must have no enclosed holes. min_height is 2000 because the source is 1024 px and is resampled \u00d72 (more pixels, not more detail).",
+  "canvas": {
+    "min_height": 2000,
+    "recommended_height": 4096
+  },
   "groups": [
     {
       "name": "Hair",
       "layers": [
-        { "name": "front hair", "required": true },
-        { "name": "back hair", "required": true, "solid": true }
+        {
+          "name": "front hair",
+          "required": true
+        },
+        {
+          "name": "back hair",
+          "required": true,
+          "solid": true
+        }
       ]
     },
     {
       "name": "Eyes",
       "layers": [
-        { "name": "eye close-l", "required": true },
-        { "name": "eye close-r", "required": true },
-        { "name": "eyelash-l", "required": true },
-        { "name": "eyelash-r", "required": true },
-        { "name": "irides-l", "required": true, "solid": true },
-        { "name": "irides-r", "required": true, "solid": true },
-        { "name": "eyewhite-l", "required": true },
-        { "name": "eyewhite-r", "required": true }
+        {
+          "name": "eye close-l",
+          "required": true
+        },
+        {
+          "name": "eye close-r",
+          "required": true
+        },
+        {
+          "name": "eyelash-l",
+          "required": true
+        },
+        {
+          "name": "eyelash-r",
+          "required": true
+        },
+        {
+          "name": "irides-l",
+          "required": true,
+          "solid": true
+        },
+        {
+          "name": "irides-r",
+          "required": true,
+          "solid": true
+        },
+        {
+          "name": "eyewhite-l",
+          "required": true
+        },
+        {
+          "name": "eyewhite-r",
+          "required": true
+        }
       ]
     },
     {
       "name": "Face",
       "layers": [
-        { "name": "mouth open", "required": true },
-        { "name": "mouth close", "required": true },
-        { "name": "face", "required": true, "solid": true },
-        { "name": "neck", "required": true }
+        {
+          "name": "eyebrow-l"
+        },
+        {
+          "name": "eyebrow-r"
+        },
+        {
+          "name": "mouth open",
+          "required": true
+        },
+        {
+          "name": "mouth close",
+          "required": true
+        },
+        {
+          "name": "face",
+          "required": true,
+          "solid": true
+        },
+        {
+          "name": "neck",
+          "required": true
+        }
       ]
     },
     {
       "name": "Body",
       "layers": [
-        { "name": "headwear-l" },
-        { "name": "headwear-r" },
-        { "name": "topwear", "required": true },
-        { "name": "wings-l" },
-        { "name": "wings-r" }
+        {
+          "name": "headwear-l"
+        },
+        {
+          "name": "headwear-r"
+        },
+        {
+          "name": "topwear",
+          "required": true
+        },
+        {
+          "name": "wings-l"
+        },
+        {
+          "name": "wings-r"
+        }
       ]
     }
   ],

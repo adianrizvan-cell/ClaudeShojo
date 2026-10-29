@@ -102,7 +102,12 @@ class Fake(Decomposer):
         rgba = np.dstack([rgb, np.where(self.disc, 255, 0).astype(np.uint8)])
         if self.mode == "bad":
             rgba[..., :3] = 0  # wrong colours: must be rejected by the content gate
-        write_psd(out_psd, 256, 256, [Layer("face", rgba, 0, 0)])
+        # a layer behind the disc that was NOT reconstructed under it: moving the disc
+        # reveals that hole, which QC must catch
+        back = np.zeros((256, 256, 4), np.uint8)
+        back[30:226, 30:226] = (238, 238, 238, 255)
+        back[self.disc] = 0
+        write_psd(out_psd, 256, 256, [Layer("face", rgba, 0, 0), Layer("back hair", back, 0, 0)])
         return {"manifest": str(Path(__file__).resolve().parents[1] / "layer_manifest_psd2live.json")}
 
 
@@ -181,7 +186,7 @@ def test_rig_is_blocked_by_failed_qc_then_by_missing_psd2live(art, tmp_path, mon
     pl = Pipeline(src, tmp_path / "work", {"providers": order}, log=lambda *_: None)
     assert pl.run() == 3
     rig = pl.state["stages"]["rig"]
-    assert rig["status"] == "blocked" and "failed QC" in rig["error"]  # the lone disc can't move without holes
+    assert rig["status"] == "blocked" and "failed QC" in rig["error"]  # moving the disc reveals the unfilled hole
     assert pl.state["stages"]["export"]["status"] == "done"
     manifest = json.loads((tmp_path / "work/export/manifest.json").read_text())
     assert manifest["rig_ready"] is False and manifest["layers"][0]["qc"] == "fail"

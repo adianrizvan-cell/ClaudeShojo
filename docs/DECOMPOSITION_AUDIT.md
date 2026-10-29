@@ -1,5 +1,7 @@
 # Layer decomposition: audit, verified tools, plan
 
+> **Update:** separately drawn parts now exist for this character, and the pipeline assembles them (`parts` provider, [ART_PIPELINE.md §6](ART_PIPELINE.md)). This audit covers the fallback path: cutting layers out of a single flat image.
+
 Status, 28 Oct 2026: **no layer set is rig-ready, and no rig exists.** The pipeline now says so itself. QC fails 15 of 25 layers and the `rig` stage refuses to run.
 
 Evidence images are in [`art/decomposition/audit/`](../art/decomposition/audit/).

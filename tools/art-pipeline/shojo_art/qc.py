@@ -69,10 +69,14 @@ def _detail(gray: np.ndarray, mask: np.ndarray) -> float:
     return float(lap[mask].mean())
 
 
-def check_layers(layers: Dict[str, np.ndarray], order: List[str], state_layers=(), motion_px: Optional[int] = None, generated=()) -> Dict[str, LayerQC]:
+def check_layers(layers: Dict[str, np.ndarray], order: List[str], state_layers=(), motion_px: Optional[int] = None, generated=(), rule_placed=(),
+                 content_rules: bool = True) -> Dict[str, LayerQC]:
     """`layers`: name → canvas-sized RGBA uint8, `order` front-most first.
     `state_layers` (closed eyes, open mouth) are checked but kept out of the neutral pose.
-    `generated` layers were drawn by the pipeline rather than taken from the artwork."""
+    `generated` layers were drawn by the pipeline rather than taken from the artwork.
+    content_rules=False skips the part-content rules, which detect mis-cuts in a flattened
+    picture; separately drawn parts legitimately break them (a lash drawing with lid
+    shading, an orange iris)."""
     H, W = next(iter(layers.values())).shape[:2]
     motion_px = motion_px or max(4, int(0.015 * max(H, W)))
     neutral = [n for n in order if n not in state_layers]
@@ -97,6 +101,8 @@ def check_layers(layers: Dict[str, np.ndarray], order: List[str], state_layers=(
             continue
         if n in generated:
             q.flag("warn", "synthetic: drawn by the pipeline, not taken from your artwork; review it")
+        if n in rule_placed:
+            q.flag("warn", "placed by proportion (not visible in the reference): review its position")
         if area < 0.0002 * H * W:
             q.flag("warn", f"only {area} px: probably a fragment of the part, not all of it")
         rgb = layers[n][..., :3]
@@ -118,7 +124,7 @@ def check_layers(layers: Dict[str, np.ndarray], order: List[str], state_layers=(
             q.flag("warn", "hard 0/255 edges: jagged outline and colour fringe when it moves")
 
         hue = hsv[..., 0][solid] * 360
-        for (desc, test), kind, limit in _rules_for(n):
+        for (desc, test), kind, limit in (_rules_for(n) if content_rules else []):
             share = float(test(hue, hsv[..., 1][solid], hsv[..., 2][solid]).mean())
             q.metrics[desc] = round(share, 3)
             if (kind == "min" and share < limit) or (kind == "max" and share > limit):
@@ -131,7 +137,8 @@ def check_layers(layers: Dict[str, np.ndarray], order: List[str], state_layers=(
             if hidden.sum() > 200 and visible.sum() > 200:
                 dv, dh = _detail(gray, ndi.binary_erosion(visible, iterations=2)), _detail(gray, ndi.binary_erosion(hidden, iterations=2))
                 q.metrics["detail_visible"], q.metrics["detail_hidden"] = round(dv, 2), round(dh, 2)
-                if dv > 3 and dh < 0.35 * dv:
+                smooth_by_nature = n.startswith("eyewhite")  # a correct eye white behind the iris is smooth
+                if dv > 3 and dh < 0.35 * dv and not smooth_by_nature:
                     q.flag("fail", f"reconstructed area has {dh / dv * 100:.0f}% of the visible detail: smeared or blurred fill")
                 std = float(rgb[hidden].std(0).mean())
                 if hidden.sum() > 400 and std < 2.0 and float(rgb[visible].std(0).mean()) > 8:
@@ -145,13 +152,23 @@ def check_layers(layers: Dict[str, np.ndarray], order: List[str], state_layers=(
         acc_b = alphas[n] + acc_b * (1 - alphas[n])
     for n in neutral:
         moved = 0
+        # Only gaps inside what the other layers enclose count: a part at the outline (a wing,
+        # an outer lock) leaves its own old place empty when it moves, which is fine.
+        others = above[n] + (1 - above[n]) * below[n]
+        enclosed = ndi.binary_fill_holes(others > 0.5)
         for dx, dy in ((motion_px, 0), (-motion_px, 0), (0, motion_px)):
             al = ndi.shift(alphas[n], (dy, dx), order=0, mode="constant")
             total = above[n] + (1 - above[n]) * (al + (1 - al) * below[n])
-            moved = max(moved, int((silhouette & (total < 0.5)).sum()))
+            moved = max(moved, int((silhouette & enclosed & (total < 0.5)).sum()))
         out[n].metrics["motion_holes_px"] = moved
-        if moved > 0.0005 * H * W:
-            out[n].flag("fail", f"moving it {motion_px}px reveals {moved} px of nothing: the layers behind are not reconstructed")
+        # judged against the layer's own size: a big hair layer leaving a sliver at the
+        # outline is not the same as a lock with nothing reconstructed behind it
+        rel = moved / max(1.0, float((alphas[n] > 0.5).sum()))
+        out[n].metrics["motion_holes_share"] = round(rel, 4)
+        if moved > 0.0002 * H * W and rel > 0.02:
+            out[n].flag("fail", f"moving it {motion_px}px reveals {moved} px of nothing ({rel * 100:.1f}% of its size): the layers behind are not reconstructed")
+        elif moved > 0.0002 * H * W and rel > 0.003:
+            out[n].flag("warn", f"moving it {motion_px}px opens {moved} px of small gaps at its outline ({rel * 100:.1f}% of its size): add overlap or limit its motion when rigging")
     return out
 
 

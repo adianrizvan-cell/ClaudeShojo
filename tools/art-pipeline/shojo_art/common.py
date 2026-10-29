@@ -36,6 +36,7 @@ class RasterLayer:
     top: int
     visible: bool
     path: str  # "Group/Sub/name"
+    clipped: bool = False  # clipping mask onto the nearest unclipped layer below
 
     @property
     def area(self) -> int:
@@ -71,7 +72,7 @@ def read_psd_layers(path: Path) -> tuple[int, int, List[RasterLayer]]:
                 img = np.asarray(pil.convert("RGBA") if pil is not None else Image.new("RGBA", (x1 - x0, y1 - y0)), dtype=np.uint8).copy()
             else:
                 img = np.zeros((0, 0, 4), np.uint8)
-            out.append(RasterLayer(layer.name.strip(), img, x0, y0, layer.visible, path_))
+            out.append(RasterLayer(layer.name.strip(), img, x0, y0, layer.visible, path_, bool(getattr(layer, "clipping", False))))
 
     walk(psd, "")
     return psd.width, psd.height, out
@@ -92,3 +93,19 @@ def index_by_name(layers: List[RasterLayer]) -> Dict[str, RasterLayer]:
     for l in layers:
         idx.setdefault(l.name.lower(), l)
     return idx
+
+
+def clipped_on_canvas(layers: List[RasterLayer], width: int, height: int) -> dict:
+    """name → canvas RGBA with clipping masks applied (a clipped layer only shows where its
+    base, the nearest unclipped layer below it, has alpha). Layers are given top → bottom."""
+    out = {}
+    base = None
+    for l in reversed(layers):  # bottom → top
+        img = l.on_canvas(width, height)
+        if l.clipped and base is not None:
+            img = img.copy()
+            img[..., 3] = (img[..., 3].astype(np.uint16) * base // 255).astype(np.uint8)
+        elif not l.clipped:
+            base = img[..., 3].astype(np.uint16)
+        out[l.name] = img
+    return out

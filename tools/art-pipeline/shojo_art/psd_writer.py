@@ -23,6 +23,7 @@ class Layer:
     top: int = 0
     visible: bool = True
     opacity: int = 255
+    clipped: bool = False  # clipping mask: shown only where the layer below it is
 
 
 @dataclass
@@ -70,18 +71,19 @@ class _Record:
     opacity: int
     blend: bytes = b"norm"
     section: Optional[int] = None  # 1 open folder, 2 closed folder, 3 divider
+    clipped: bool = False
 
 
 def _layer_record(layer: Layer) -> _Record:
     img = layer.image
     if img is None or img.size == 0:
         chans = [(cid, b"") for cid in (-1, 0, 1, 2)]
-        return _Record(layer.name, 0, 0, 0, 0, chans, layer.visible, layer.opacity)
+        return _Record(layer.name, 0, 0, 0, 0, chans, layer.visible, layer.opacity, clipped=layer.clipped)
     if img.ndim != 3 or img.shape[2] != 4 or img.dtype != np.uint8:
         raise ValueError(f"layer {layer.name!r}: expected (h, w, 4) uint8 RGBA")
     h, w = img.shape[:2]
     chans = [(-1, img[..., 3].tobytes()), (0, img[..., 0].tobytes()), (1, img[..., 1].tobytes()), (2, img[..., 2].tobytes())]
-    return _Record(layer.name, layer.top, layer.left, layer.top + h, layer.left + w, chans, layer.visible, layer.opacity)
+    return _Record(layer.name, layer.top, layer.left, layer.top + h, layer.left + w, chans, layer.visible, layer.opacity, clipped=layer.clipped)
 
 
 def _flatten(items: List[Item]) -> List[_Record]:
@@ -109,7 +111,7 @@ def _encode_record(r: _Record) -> bytes:
         flags |= 0x02  # bit 1 set = hidden
     if r.section in (1, 2, 3):
         flags |= 0x10  # pixel data irrelevant (group records)
-    b += b"8BIM" + r.blend + struct.pack(">BBBB", r.opacity, 0, flags, 0)
+    b += b"8BIM" + r.blend + struct.pack(">BBBB", r.opacity, 1 if r.clipped else 0, flags, 0)
     extra = struct.pack(">I", 0)  # no layer mask
     extra += struct.pack(">I", len(_BLEND_RANGES)) + _BLEND_RANGES
     extra += _pascal(r.name)
@@ -124,7 +126,10 @@ def composite(width: int, height: int, items: List[Item], background=(255, 255, 
     canvas = np.empty((height, width, 3), np.float32)
     canvas[:] = background
 
+    base = np.zeros((height, width), np.float32)  # alpha of the last unclipped layer (clip base)
+
     def draw(items_: List[Item]) -> None:
+        nonlocal base
         for item in reversed(items_):  # bottom first
             if not item.visible:
                 continue
@@ -133,6 +138,8 @@ def composite(width: int, height: int, items: List[Item], background=(255, 255, 
                 continue
             img = item.image
             if img is None or img.size == 0:
+                if not item.clipped:
+                    base = np.zeros((height, width), np.float32)
                 continue
             h, w = img.shape[:2]
             x0, y0 = max(item.left, 0), max(item.top, 0)
@@ -141,6 +148,11 @@ def composite(width: int, height: int, items: List[Item], background=(255, 255, 
                 continue
             src = img[y0 - item.top : y1 - item.top, x0 - item.left : x1 - item.left].astype(np.float32)
             a = src[..., 3:4] / 255.0 * (item.opacity / 255.0)
+            if item.clipped:
+                a = a * base[y0:y1, x0:x1, None]
+            else:
+                base = np.zeros((height, width), np.float32)
+                base[y0:y1, x0:x1] = a[..., 0]
             canvas[y0:y1, x0:x1] = src[..., :3] * a + canvas[y0:y1, x0:x1] * (1 - a)
 
     draw(items)

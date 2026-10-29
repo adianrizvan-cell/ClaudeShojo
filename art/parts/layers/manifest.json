@@ -1,0 +1,360 @@
+{
+  "source": "art/source/claude-chan_bust.webp",
+  "canvas": [
+    2208,
+    2048
+  ],
+  "order": "front-most first; PNGs (next to this file) are full-canvas RGBA in the same coordinates as the PSD",
+  "psd": "regenerate with: python -m shojo_art pipeline art/source/claude-chan_bust.webp (writes art/work/pipeline/claude-chan_bust_layers.psd, 48 MB, not committed)",
+  "provider": "parts",
+  "rig_ready": null,
+  "rig_ready_note": "QC passed; rig readiness is only known after a rig is exported and tested in the app",
+  "layers": [
+    {
+      "name": "front hair",
+      "order": 0,
+      "file": "00_front_hair.png",
+      "bbox": [
+        379,
+        41,
+        1814,
+        1904
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "warn",
+      "qc_reasons": [
+        "warn: moving it 33px opens 4659 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
+      ]
+    },
+    {
+      "name": "eyebrow-l",
+      "order": 1,
+      "file": "01_eyebrow-l.png",
+      "bbox": [
+        1186,
+        689,
+        1386,
+        732
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "warn",
+      "qc_reasons": [
+        "warn: placed by proportion (not visible in the reference): review its position"
+      ]
+    },
+    {
+      "name": "eyebrow-r",
+      "order": 2,
+      "file": "02_eyebrow-r.png",
+      "bbox": [
+        810,
+        689,
+        1009,
+        733
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "warn",
+      "qc_reasons": [
+        "warn: placed by proportion (not visible in the reference): review its position"
+      ]
+    },
+    {
+      "name": "eye close-l",
+      "order": 3,
+      "file": "03_eye_close-l.png",
+      "bbox": [
+        1134,
+        800,
+        1411,
+        1036
+      ],
+      "state_layer": true,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "eye close-r",
+      "order": 4,
+      "file": "04_eye_close-r.png",
+      "bbox": [
+        791,
+        800,
+        1054,
+        1035
+      ],
+      "state_layer": true,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "eyelash-l",
+      "order": 5,
+      "file": "05_eyelash-l.png",
+      "bbox": [
+        1174,
+        786,
+        1399,
+        921
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "irides-l",
+      "order": 6,
+      "file": "06_irides-l.png",
+      "bbox": [
+        1211,
+        827,
+        1311,
+        912
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "eyewhite-l",
+      "order": 7,
+      "file": "07_eyewhite-l.png",
+      "bbox": [
+        1195,
+        827,
+        1374,
+        912
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "eyelash-r",
+      "order": 8,
+      "file": "08_eyelash-r.png",
+      "bbox": [
+        797,
+        785,
+        1022,
+        921
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "irides-r",
+      "order": 9,
+      "file": "09_irides-r.png",
+      "bbox": [
+        885,
+        824,
+        994,
+        912
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "eyewhite-r",
+      "order": 10,
+      "file": "10_eyewhite-r.png",
+      "bbox": [
+        824,
+        824,
+        1002,
+        912
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "mouth open",
+      "order": 11,
+      "file": "11_mouth_open.png",
+      "bbox": [
+        1024,
+        1017,
+        1171,
+        1154
+      ],
+      "state_layer": true,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "warn",
+      "qc_reasons": [
+        "warn: placed by proportion (not visible in the reference): review its position"
+      ]
+    },
+    {
+      "name": "mouth close",
+      "order": 12,
+      "file": "12_mouth_close.png",
+      "bbox": [
+        1022,
+        1048,
+        1172,
+        1103
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "headwear-l",
+      "order": 13,
+      "file": "13_headwear-l.png",
+      "bbox": [
+        1325,
+        126,
+        1542,
+        543
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "headwear-r",
+      "order": 14,
+      "file": "14_headwear-r.png",
+      "bbox": [
+        652,
+        126,
+        871,
+        543
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "face",
+      "order": 15,
+      "file": "15_face.png",
+      "bbox": [
+        597,
+        333,
+        1597,
+        1214
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "neck",
+      "order": 16,
+      "file": "16_neck.png",
+      "bbox": [
+        949,
+        1039,
+        1244,
+        1218
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "topwear",
+      "order": 17,
+      "file": "17_topwear.png",
+      "bbox": [
+        331,
+        1217,
+        1860,
+        2048
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "back hair",
+      "order": 18,
+      "file": "18_back_hair.png",
+      "bbox": [
+        232,
+        216,
+        1963,
+        2048
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "warn",
+      "qc_reasons": [
+        "warn: moving it 33px opens 9793 px of small gaps at its outline (0.5% of its size): add overlap or limit its motion when rigging"
+      ]
+    },
+    {
+      "name": "wings-l",
+      "order": 19,
+      "file": "19_wings-l.png",
+      "bbox": [
+        1518,
+        1050,
+        2193,
+        1520
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    },
+    {
+      "name": "wings-r",
+      "order": 20,
+      "file": "20_wings-r.png",
+      "bbox": [
+        7,
+        1054,
+        675,
+        1517
+      ],
+      "state_layer": false,
+      "generated": false,
+      "inpainted_fraction": null,
+      "qc": "pass",
+      "qc_reasons": []
+    }
+  ]
+}
