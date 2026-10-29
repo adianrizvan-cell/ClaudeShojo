@@ -16,6 +16,8 @@ const api = window.shojo
 type LoadState = { phase: 'loading'; message: string } | { phase: 'ready' } | { phase: 'error'; message: string }
 
 const DRAG_THRESHOLD = 4
+const MUSIC_BUBBLE_MS = 5000
+const MUSIC_REARM_MS = 10_000
 const clamp = (v: number, lo = -1, hi = 1): number => Math.min(hi, Math.max(lo, v))
 
 export function AvatarApp(): ReactElement {
@@ -283,7 +285,26 @@ export function AvatarApp(): ReactElement {
   }, [])
 
   // ---- thought bubble (emotes) ----------------------------------------------------
-  const emoteKey = snapshot && settings?.avatar.showThoughtBubble ? emoteFor(snapshot, dancing) : null
+  // The music bubble is a short hello when she starts dancing, not a fixture: it shows for
+  // MUSIC_BUBBLE_MS, and only comes back once she has stopped dancing for MUSIC_REARM_MS
+  // (so a gap between songs doesn't bring it back).
+  const [musicBubble, setMusicBubble] = useState(false)
+  const danceStoppedAt = useRef(-Infinity)
+  const musicStarted = useRef(false)
+  useEffect(() => {
+    if (!dancing) {
+      if (musicStarted.current) danceStoppedAt.current = performance.now()
+      setMusicBubble(false)
+      return
+    }
+    musicStarted.current = true
+    if (performance.now() - danceStoppedAt.current < MUSIC_REARM_MS) return
+    setMusicBubble(true)
+    const t = window.setTimeout(() => setMusicBubble(false), MUSIC_BUBBLE_MS)
+    return () => window.clearTimeout(t)
+  }, [dancing])
+  const thought = snapshot && settings?.avatar.showThoughtBubble ? emoteFor(snapshot, dancing) : null
+  const emoteKey = thought === 'music' && !musicBubble ? null : thought
   const emoteImages = emoteKey ? (emotes?.[emoteKey] ?? []) : []
   const emoteChoices = emoteKey ? (emoteImages.length ? emoteImages : EMOTE_FALLBACK[emoteKey]) : []
   useEffect(() => {

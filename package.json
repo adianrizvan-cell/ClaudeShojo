@@ -1,7 +1,7 @@
 {
   "name": "claude-shojo",
   "productName": "Claude Shojo",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A Live2D VTuber desktop companion that reacts to what Claude is doing.",
   "main": "./out/main/index.js",
   "license": "MIT",
