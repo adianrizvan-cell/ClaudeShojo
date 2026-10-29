@@ -7,7 +7,7 @@
 <p align="center">
   <img width="300" alt="Demo: Claude Code works on a task; she thinks, reads, edits, waits for approval, runs the tests and celebrates" src="docs/images/demo.webp" />
   <br>
-  <sub>The real app and her Live2D model, recorded automatically. <a href="docs/media/demo.mp4">Full-length video (MP4)</a></sub>
+  <sub>The real app and her Live2D model, recorded automatically (1.6× speed). <a href="docs/media/demo.mp4">Video (MP4)</a></sub>
 </p>
 
 ## What she shows
@@ -19,11 +19,11 @@
 
 ### Outfits
 
-| | | |
-|:-:|:-:|:-:|
-| <img width="190" alt="Propeller cap and lollipop outfit" src="docs/images/states/skin-idle.png"><br>**Propeller cap & lollipop** | <img width="190" alt="While Claude works the propeller spins faster" src="docs/images/states/skin-working.png"><br>The propeller spins faster while Claude works | <img width="190" alt="She bites her lollipop when a task is done" src="docs/images/states/skin-bite.png"><br>She takes a bite of her lollipop when a task is done |
+| | | | |
+|:-:|:-:|:-:|:-:|
+| <img width="170" alt="Propeller cap and lollipop outfit" src="docs/images/states/skin-idle.png"><br>**Propeller cap & lollipop** | <img width="170" alt="While Claude works the propeller spins faster" src="docs/images/states/skin-working.png"><br>The propeller spins faster while Claude works | <img width="170" alt="She bites her lollipop when a task is done" src="docs/images/states/skin-bite.png"><br>Task done: she takes a bite | <img width="170" alt="The lollipop with a bite out of it" src="docs/images/states/skin-bitten.png"><br>About a second later it's whole again |
 
-The cap turns and tilts with her head. After each bite, the lollipop is whole again about a second later.
+The cap turns and tilts with her head.
 
 ## Install (macOS)
 
