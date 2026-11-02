@@ -1,7 +1,7 @@
 import type { AnimatorOutput } from '@shared/animator'
 import { autoMapExpressions, cubismIdFor, LOGICAL_PARAMS, type ExpressionName, type LogicalParam } from '@shared/live2dParams'
 import { patchRenderOrders } from '@shared/renderOrders'
-import { ANCHOR_MESHES, bitePose, centroid, headFrame, MOUTH_MESH, place, spinRate, type Accessory, type Skin } from '@shared/skins'
+import { ANCHOR_MESHES, BITE_MOUTH_OFFSET, bitePose, centroid, headFrame, MOUTH_MESH, place, spinRate, type Accessory, type Skin } from '@shared/skins'
 import type { ModelConfig } from '@shared/settings'
 import type { AvatarState } from '@shared/stateMachine'
 import type { AvatarRenderer, RendererInfo } from './types'
@@ -332,7 +332,8 @@ export class Live2DRenderer implements AvatarRenderer {
     const body = { x: neck.x, y: neck.y, unit: head.unit, angle: 0 }
     const bite = this.biteStart === null ? null : bitePose(this.skinTime - this.biteStart)
     if (!bite) this.biteStart = null
-    const mouth = bite && internal.getDrawableIndex(MOUTH_MESH) >= 0 ? toScreen(MOUTH_MESH) : null
+    const m = bite && internal.getDrawableIndex(MOUTH_MESH) >= 0 ? toScreen(MOUTH_MESH) : null
+    const mouth = m && { x: m.x + BITE_MOUTH_OFFSET * head.unit * Math.cos(head.angle), y: m.y + BITE_MOUTH_OFFSET * head.unit * Math.sin(head.angle) }
     for (const { acc, sprite, bitten } of this.skinSprites) {
       if (!sprite.texture.baseTexture.valid || !sprite.texture.width) continue
       const p = place(acc, acc.anchor === 'head' ? head : body)

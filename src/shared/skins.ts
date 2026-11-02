@@ -67,8 +67,8 @@ export const SKINS: Skin[] = [
         file: 'lollipop.png',
         anchor: 'body',
         pivot: [0.5, 0.29],
-        at: [1.3, 0.12],
-        width: 0.86,
+        at: [0.95, 0.14],
+        width: 0.78,
         rotate: 10,
         sway: 3,
         bite: { file: 'lollipop_bitten.png', at: [0.113, 0.21] }
@@ -87,9 +87,11 @@ export function skinById(id: string | null | undefined): Skin {
 export const ANCHOR_MESHES = { hornLeft: 'ArtMeshHeadwearL', hornRight: 'ArtMeshHeadwearR', neck: 'ArtMeshNeck' }
 /** Where a bite goes (optional: without it she bites in place). */
 export const MOUTH_MESH = 'ArtMeshMouthClose'
+/** The bite lands this far (head units) to the right of her mouth's centre: at its corner, so her face stays visible. */
+export const BITE_MOUTH_OFFSET = 0.12
 
 /** Seconds: swing to her mouth, chomp, swing back, then the bite fades away ~1 s later. */
-export const BITE = { reach: 0.4, chomp: 0.5, back: 0.9, fadeFrom: 1.5, done: 2.1 }
+export const BITE = { reach: 0.4, chomp: 0.65, back: 1.05, fadeFrom: 1.65, done: 2.25 }
 
 export interface BitePose {
   /** 0 = resting, 1 = the bitten spot at her mouth. */
