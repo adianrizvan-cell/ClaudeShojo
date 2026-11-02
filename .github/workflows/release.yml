@@ -11,6 +11,11 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish as a full release (e.g. 1.0.0). Leave empty for a build-N test build.'
+        required: false
+        default: ''
   push:
     tags: ['v*']
 
@@ -195,11 +200,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RIG_RESULT: ${{ needs.rig.result }}
+          VERSION: ${{ inputs.version }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="build-$GITHUB_RUN_NUMBER"; fi
+          # A full release from a pushed v* tag or a version given when starting the run; otherwise a test build.
+          final=
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; final=1
+          elif [ -n "$VERSION" ]; then tag="v${VERSION#v}"; final=1
+          else tag="build-$GITHUB_RUN_NUMBER"; fi
           files=(dl/app-mac/release/*.zip)
           {
-            if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ -n "$final" ]; then
               echo "Claude-chan sits on your desktop and shows what Claude Code is doing: thinking, reading, editing, running commands, waiting for you, done. After installing, open Settings → Claude Code → **Connect**."
             else
               echo "Test build from commit $GITHUB_SHA."
@@ -224,8 +234,8 @@ jobs:
           else
             echo "- The auto-rig did not succeed in this run (job result: $RIG_RESULT). See the run's logs and the \`model\` artifact." >> notes.md
           fi
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
+          if [ -n "$final" ]; then
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "Claude Shojo ${tag#v}" --notes-file notes.md --latest
             # A real version replaces the numbered test builds.
             for old in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName | select(startswith("build-"))'); do
