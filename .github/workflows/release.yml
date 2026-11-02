@@ -44,20 +44,24 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: Get her model from the rig job
-        if: needs.rig.result == 'success'
+      # Each character's rig is its own matrix leg: bundle whichever succeeded.
+      - name: Get the models from the rig jobs
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: model
+          pattern: model*
           path: dl-model
-      - name: Bundle the model (runtime files only)
-        if: needs.rig.result == 'success'
+      - name: Bundle the models (runtime files only)
         run: |
-          mkdir -p resources/models/claude-chan
-          unzip -q dl-model/out/model/claude-chan-model.zip -d resources/models/claude-chan
-          # The Cubism Editor project and PSD2Live notes aren't needed at runtime.
-          rm -f resources/models/claude-chan/*.cmo3 resources/models/claude-chan/*.can3 resources/models/claude-chan/*.psd2live.json
-          ls -la resources/models/claude-chan
+          for c in claude-chan codex-chan; do
+            zip=$(find dl-model -name "$c-model.zip" | head -1)
+            if [ -z "$zip" ]; then echo "::warning::no $c model this time"; continue; fi
+            mkdir -p "resources/models/$c"
+            unzip -q "$zip" -d "resources/models/$c"
+            # The Cubism Editor project and PSD2Live notes aren't needed at runtime.
+            rm -f resources/models/$c/*.cmo3 resources/models/$c/*.can3 resources/models/$c/*.psd2live.json
+            ls -la "resources/models/$c"
+          done
       # The official Live2D Cubism Core for Web, from Live2D's own server. It is the Core's
       # "Redistributable Code" (Live2D Proprietary Software License); see the release notes.
       - name: Bundle the Live2D Cubism Core
@@ -79,8 +83,24 @@ jobs:
           if-no-files-found: error
 
   rig:
-    name: Model (layered PSD → PSD2Live rig)
+    name: Model ${{ matrix.name }} (layered PSD → PSD2Live rig)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Claude-chan: her drawn parts are assembled into a layered PSD first.
+          - name: claude-chan
+            artifact: model
+            cache: rig
+            src1: art/parts/**
+            src2: art/source/**
+          # Codex-chan: drawn as a layered PSD already; closed eyes are added from her lashes.
+          - name: codex-chan
+            artifact: model-codex
+            cache: rig-codex-chan
+            src1: art/characters/codex/astra_rig.psd.zip
+            src2: tools/art-pipeline/scripts/prepare_codex_rig.py
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,10 +112,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            out/model/claude-chan-model.zip
+            out/model/${{ matrix.name }}-model.zip
             out/model/moc3-version.txt
             out/model/preview/
-          key: rig-${{ env.PSD2LIVE_COMMIT }}-${{ hashFiles('art/parts/**', 'art/source/**', 'tools/art-pipeline/shojo_art/**', 'tools/art-pipeline/requirements.txt', 'tools/art-pipeline/layer_manifest_psd2live.json') }}
+          key: ${{ matrix.cache }}-${{ env.PSD2LIVE_COMMIT }}-${{ hashFiles(matrix.src1, matrix.src2, 'tools/art-pipeline/shojo_art/**', 'tools/art-pipeline/requirements.txt', 'tools/art-pipeline/layer_manifest_psd2live.json') }}
       - uses: actions/setup-python@v5
         if: steps.rigcache.outputs.cache-hit != 'true'
         with:
@@ -106,7 +126,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg xvfb
           pip install -r tools/art-pipeline/requirements.txt
       - name: Assemble the layered PSD from art/parts
-        if: steps.rigcache.outputs.cache-hit != 'true'
+        if: steps.rigcache.outputs.cache-hit != 'true' && matrix.name == 'claude-chan'
         # Exit code 3 = every stage done and the rig stage blocked (PSD2Live is run below).
         run: |
           set +e
@@ -117,6 +137,13 @@ jobs:
           test -s art/work/pipeline/claude-chan_bust_layers.psd
           mkdir -p out/model
           cp art/work/pipeline/claude-chan_bust_layers.psd out/model/claude-chan_layers.psd
+      - name: Prepare Codex-chan's layered PSD
+        if: steps.rigcache.outputs.cache-hit != 'true' && matrix.name == 'codex-chan'
+        run: |
+          python tools/art-pipeline/scripts/prepare_codex_rig.py
+          mkdir -p out/model
+          cp art/work/codex/codex-chan_layers.psd out/model/codex-chan_layers.psd
+          cp art/work/codex/preview.png out/model/codex-chan_prepared.png
 
       - uses: actions/setup-java@v4
         if: steps.rigcache.outputs.cache-hit != 'true'
@@ -145,7 +172,7 @@ jobs:
           env -i PATH="$PATH" HOME="$RUNNER_TEMP/p2l-home" JAVA_HOME="$JAVA_HOME" LANG=C.UTF-8 \
             RUSTUP_HOME="$HOME/.rustup" CARGO_HOME="$HOME/.cargo" \
             xvfb-run -a ./gradlew --no-daemon run -Ppsd2live.prebuiltRuntime=false \
-              --args="--input $GITHUB_WORKSPACE/out/model/claude-chan_layers.psd --output $GITHUB_WORKSPACE/out/model/rig --lang en" \
+              --args="--input $GITHUB_WORKSPACE/out/model/${{ matrix.name }}_layers.psd --output $GITHUB_WORKSPACE/out/model/rig --lang en" \
             2>&1 | tee "$GITHUB_WORKSPACE/out/model/psd2live.log"
           exit "${PIPESTATUS[0]}"
       - name: Check the rig files
@@ -166,22 +193,23 @@ jobs:
           env -i PATH="$PATH" HOME="$RUNNER_TEMP/p2l-home" JAVA_HOME="$JAVA_HOME" LANG=C.UTF-8 \
             RUSTUP_HOME="$HOME/.rustup" CARGO_HOME="$HOME/.cargo" \
             xvfb-run -a ./gradlew --no-daemon run -Ppsd2live.prebuiltRuntime=false \
-              --args="export $GITHUB_WORKSPACE/out/model/claude-chan_layers.psd --target gif --set size=512 --output $GITHUB_WORKSPACE/out/model/preview"
+              --args="export $GITHUB_WORKSPACE/out/model/${{ matrix.name }}_layers.psd --target gif --set size=512 --output $GITHUB_WORKSPACE/out/model/preview"
       - name: Package
         if: always()
         run: |
           cd out/model
-          [ -d rig ] && (cd rig && zip -qr ../claude-chan-model.zip .) || true
+          [ -d rig ] && (cd rig && zip -qr ../${{ matrix.name }}-model.zip .) || true
           ls -la
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: model
+          name: ${{ matrix.artifact }}
           path: |
-            out/model/claude-chan-model.zip
+            out/model/${{ matrix.name }}-model.zip
             out/model/moc3-version.txt
             out/model/psd2live.log
             out/model/preview/
+            out/model/codex-chan_prepared.png
             art/parts/preview/assembled_vs_reference.png
           if-no-files-found: warn
 
@@ -223,7 +251,7 @@ jobs:
             echo
             echo "## Model"
           } > notes.md
-          if [ "$RIG_RESULT" = success ] && [ -f dl/model/out/model/claude-chan-model.zip ]; then
+          if [ -f dl/model/out/model/claude-chan-model.zip ]; then
             files+=(dl/model/out/model/claude-chan-model.zip)
             {
               echo "- Claude-chan is built into the app and selected automatically."
@@ -232,7 +260,14 @@ jobs:
             } >> notes.md
             for f in dl/model/out/model/preview/*.gif; do [ -f "$f" ] && files+=("$f"); done
           else
-            echo "- The auto-rig did not succeed in this run (job result: $RIG_RESULT). See the run's logs and the \`model\` artifact." >> notes.md
+            echo "- Claude-chan's auto-rig did not succeed in this run (rig jobs: $RIG_RESULT). See the run's logs and the \`model\` artifact." >> notes.md
+          fi
+          if [ -f dl/model-codex/out/model/codex-chan-model.zip ]; then
+            files+=(dl/model-codex/out/model/codex-chan-model.zip)
+            echo "- Codex-chan is built in too: \`codex-chan-model.zip\`, auto-rigged by PSD2Live from her layered PSD. $(cat dl/model-codex/out/model/moc3-version.txt 2>/dev/null)." >> notes.md
+            for f in dl/model-codex/out/model/preview/*.gif; do [ -f "$f" ] && files+=("$f"); done
+          else
+            echo "- Codex-chan's auto-rig did not succeed in this run; she appears as her sticker. See the \`model-codex\` artifact." >> notes.md
           fi
           if [ -n "$final" ]; then
             gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
