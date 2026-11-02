@@ -16,6 +16,7 @@ How Claude-chan went from drawings to a rigged Live2D model in a released deskto
 - [The invisible model bug](2026-10-29-invisible-model-fix.md): Cubism 5 Cores without `renderOrders`.
 - [Avatar features](2026-10-29-avatar-features.md): thought-bubble emotes, corner snapping, full-screen, music, icon, outfits.
 - [First public release](2026-10-29-first-public-release.md): chat removed, cleaner settings, the lollipop bite, privacy.
+- [Codex-chan and switching characters](2026-11-02-codex-chan.md): Codex hooks, her emotes and stand-in body, Auto / manual switching.
 
 ## Reference
 

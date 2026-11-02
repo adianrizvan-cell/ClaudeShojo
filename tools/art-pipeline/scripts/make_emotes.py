@@ -6,7 +6,11 @@ smooth white border around everything that isn't background (stray bits such as 
 drops or text are merged into one shape), and the original pixels are kept inside.
 Portraits (a full illustration): a round crop with a white ring and a dark outline.
 
-    python3 tools/art-pipeline/scripts/make_emotes.py [--size 256]
+    python3 tools/art-pipeline/scripts/make_emotes.py [--size 256] [--character codex]
+
+With --character codex it reads art/characters/codex/emotes and writes
+resources/characters/codex/emotes, plus her stand-in body (body.png, from the standing
+sticker named by "body" in emotes.json) until she has a Live2D rig.
 """
 from __future__ import annotations
 
@@ -35,7 +39,7 @@ def smooth_alpha(mask: np.ndarray, sigma: float) -> np.ndarray:
     return np.clip((soft - 0.5) * 2.5 + 0.5, 0, 1)
 
 
-def sticker(rgb: np.ndarray, tol: float = 14.0) -> np.ndarray:
+def sticker(rgb: np.ndarray, tol: float = 14.0, bg_sat: float = 14.0) -> np.ndarray:
     H, W, _ = rgb.shape
     f = rgb.astype(np.float32)
     edge = np.concatenate([f[0], f[-1], f[:, 0], f[:, -1]])
@@ -43,7 +47,8 @@ def sticker(rgb: np.ndarray, tol: float = 14.0) -> np.ndarray:
     # Background: close to the border colour (gradients allowed via a generous tolerance
     # on value, a tight one on saturation), and connected to the image edge.
     sat = f.max(-1) - f.min(-1)
-    near = (np.abs(f - bg_col).max(-1) < tol + 12) & (sat < 14)
+    # A tinted background ("bgSat" in emotes.json) needs a looser saturation test.
+    near = (np.abs(f - bg_col).max(-1) < tol + 12) & (sat < bg_sat)
     lab, _ = ndi.label(near)
     border_labels = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     bg = np.isin(lab, border_labels[border_labels > 0])
@@ -117,20 +122,34 @@ def finish(rgba: np.ndarray, size: int) -> Image.Image:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", type=int, default=256)
+    ap.add_argument("--character", default="claude")
     args = ap.parse_args()
-    spec = json.loads((RAW.parent / "emotes.json").read_text())
+    raw, out = RAW, OUT
+    if args.character != "claude":
+        raw = ROOT / f"art/characters/{args.character}/emotes/raw"
+        out = ROOT / f"resources/characters/{args.character}/emotes"
+    spec = json.loads((raw.parent / "emotes.json").read_text())
     counts: dict[str, int] = {}
     for name, s in spec.items():
         if name.startswith("_"):
             continue
-        rgb = np.asarray(Image.open(RAW / name).convert("RGB"))
-        rgba = sticker(rgb) if s["kind"] == "sticker" else portrait(rgb, *s["circle"])
+        rgb = np.asarray(Image.open(raw / name).convert("RGB"))
+        rgba = sticker(rgb, bg_sat=s.get("bgSat", 14)) if s["kind"] == "sticker" else portrait(rgb, *s["circle"])
         key = s["key"]
         counts[key] = counts.get(key, 0) + 1
-        dest = OUT / key / f"{counts[key]:02d}.png"
+        dest = out / key / f"{counts[key]:02d}.png"
         dest.parent.mkdir(parents=True, exist_ok=True)
         finish(rgba, args.size).save(dest, optimize=True)
         print(f"{name} -> {dest.relative_to(ROOT)}")
+    body = spec.get("_body")
+    if body:
+        rgba = sticker(np.asarray(Image.open(raw / body).convert("RGB")))
+        a = rgba[..., 3] > 0
+        ys, xs = np.nonzero(a)
+        rgba = rgba[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+        dest = out.parent / "body.png"
+        Image.fromarray(np.clip(rgba, 0, 255).astype(np.uint8), "RGBA").save(dest, optimize=True)
+        print(f"{body} -> {dest.relative_to(ROOT)} (stand-in body)")
 
 
 if __name__ == "__main__":

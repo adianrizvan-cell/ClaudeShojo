@@ -33,7 +33,8 @@ const env = {
   SHOJO_E2E: '1',
   SHOJO_USER_DATA: join(tmp, 'userData'),
   SHOJO_HOME: join(tmp, 'shojo-home'),
-  CLAUDE_CONFIG_DIR: join(tmp, 'claude-config')
+  CLAUDE_CONFIG_DIR: join(tmp, 'claude-config'),
+  CODEX_HOME: join(tmp, 'codex-home')
 }
 delete env.ELECTRON_RUN_AS_NODE
 const args = [root, '--no-sandbox', ...(process.env.SHOJO_E2E_SOFTWARE_GL === '1' ? ['--enable-unsafe-swiftshader'] : [])]
@@ -163,6 +164,29 @@ await still('skin-bitten')
 await sleep(2500)
 await machine({ type: 'reset', source: 'manual' })
 await sleep(1000)
+
+// Codex: Codex-chan takes over while Codex works (events through the app, as Codex's hooks send them).
+const codex = (ev) => app.evaluate((_e, ev) => globalThis.__shojo.dispatch({ source: 'codex', sessionId: 'codex-demo', ...ev }), ev)
+await app.evaluate(() => globalThis.__shojo.store.update({ avatar: { skin: 'default' } }))
+await codex({ type: 'prompt.submitted' })
+await avatar.waitForSelector('.avatar-root[data-character="codex"][data-load="ready"]', { timeout: 15_000 })
+await waitFor('.thought[data-emote="thinking"]')
+await sleep(1200)
+await still('codex-thinking')
+await codex({ type: 'tool.start', tool: 'apply_patch' })
+await waitFor('.thought[data-emote="editing"]')
+await sleep(1500)
+await still('codex-editing')
+await codex({ type: 'tool.end', tool: 'apply_patch', ok: true })
+await codex({ type: 'turn.complete' })
+await waitFor('.thought[data-emote="success"]')
+await sleep(300)
+await still('codex-success')
+await sleep(2500)
+// Back to Claude-chan when Claude Code speaks again.
+await app.evaluate(() => globalThis.__shojo.dispatch({ type: 'reset', source: 'claude-code', sessionId: 'demo' }))
+await avatar.waitForSelector('.avatar-root[data-character="claude"][data-load="ready"]', { timeout: 30_000 })
+await sleep(1500)
 
 const recorded = await app.evaluate(async () => {
   globalThis.__rec.stop = true

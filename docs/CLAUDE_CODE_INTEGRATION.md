@@ -67,3 +67,12 @@ Settings → Claude Code → *Advanced* shows the exact JSON. Paste it into a pr
 
 ## Other integrations
 Anything local can drive the avatar through `POST http://127.0.0.1:<port>/v1/events` with the `x-shojo-token` header from `~/.claude-shojo/bridge.json`, sending one or an array of events, for example `{"type":"tool.start","tool":"Build","sessionId":"ci"}`. See `src/shared/events.ts` for the full list.
+
+## Codex
+
+Settings → **Connections** → **Connect Codex** installs the same relay into Codex's user hooks file, `~/.codex/hooks.json` (or `$CODEX_HOME/hooks.json`), with the command ending in ` codex` so the app knows who's talking. Codex's hooks share Claude Code's JSON shape and payload fields (checked against `openai/codex`: `codex-rs/protocol/src/hooks.rs`, `codex-rs/hooks/schema/generated/*.input.schema.json`), so events map the same way and arrive with source `codex`.
+
+- Events: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `SubagentStart`, `SubagentStop`, `PreCompact`.
+- Codex runs user hooks only after you trust them: it asks at startup, or use `/hooks`. A changed command counts as a new hook, so the app only rewrites it when it's really out of date.
+- Hooks are a stable feature in current Codex (`[features] hooks`, on by default).
+- With *Who she is: Auto*, the character follows the agent that sent the latest event: Codex-chan for Codex, Claude-chan for Claude Code.

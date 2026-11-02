@@ -3,6 +3,7 @@ import type { DeepPartial, Settings } from './settings'
 import type { AvatarSnapshot } from './stateMachine'
 import type { Model3Summary } from './model3'
 import type { EmoteKey } from './emotes'
+import type { CharacterId } from './characters'
 
 export interface InstalledModel {
   id: string
@@ -20,6 +21,17 @@ export interface CubismCoreStatus {
   /** First comment line of the Core file, e.g. "Live2D Cubism Core". */
   banner?: string
   url?: string
+}
+
+export interface CodexStatus {
+  /** ~/.codex exists (Codex has been run on this computer). */
+  codexFound: boolean
+  hooksInstalled: boolean
+  installedEvents: string[]
+  hooksPath: string
+  hookCommand: string
+  lastEventAt: number | null
+  eventsReceived: number
 }
 
 export interface ClaudeCodeStatus {
@@ -86,7 +98,13 @@ export interface InvokeMap {
   'claudeCode:install': { args: []; result: { status: ClaudeCodeStatus; backupPath?: string; error?: string } }
   'claudeCode:uninstall': { args: []; result: { status: ClaudeCodeStatus; error?: string } }
   'claudeCode:selfTest': { args: []; result: { ok: boolean; message: string } }
-  'emotes:list': { args: []; result: Record<EmoteKey, string[]> }
+  'codex:status': { args: []; result: CodexStatus }
+  'codex:install': { args: []; result: { status: CodexStatus; backupPath?: string; error?: string } }
+  'codex:uninstall': { args: []; result: { status: CodexStatus; error?: string } }
+  'codex:selfTest': { args: []; result: { ok: boolean; message: string } }
+  /** Who she is right now (the chosen character, or the agent heard from last). */
+  'character:get': { args: []; result: CharacterId }
+  'emotes:list': { args: [character?: CharacterId]; result: Record<EmoteKey, string[]> }
   'emotes:openFolder': { args: []; result: void }
   'app:info': { args: []; result: AppInfo }
   'app:openExternal': { args: [url: string]; result: void }
@@ -103,7 +121,9 @@ export interface EventMap {
   'models:changed': InstalledModel[]
   'avatar:visibility': boolean
   'panel:navigate': string
-  'emotes:changed': Record<EmoteKey, string[]>
+  /** A character's emote folder changed. */
+  'emotes:changed': CharacterId
+  'character:changed': CharacterId
 }
 
 export type InvokeChannel = keyof InvokeMap
@@ -130,6 +150,11 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'claudeCode:install',
   'claudeCode:uninstall',
   'claudeCode:selfTest',
+  'codex:status',
+  'codex:install',
+  'codex:uninstall',
+  'codex:selfTest',
+  'character:get',
   'emotes:list',
   'emotes:openFolder',
   'app:info',
@@ -146,7 +171,8 @@ export const EVENT_CHANNELS: readonly EventChannel[] = [
   'models:changed',
   'avatar:visibility',
   'panel:navigate',
-  'emotes:changed'
+  'emotes:changed',
+  'character:changed'
 ]
 
 /** The API exposed on `window.shojo` by the preload script. */

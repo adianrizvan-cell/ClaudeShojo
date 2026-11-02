@@ -43,8 +43,9 @@ export const EMOTE_EXTENSIONS = ['.png', '.gif', '.webp', '.apng', '.jpg', '.jpe
 /** Which emote folder fits the tool Claude Code is running. */
 export function emoteForTool(tool: string | undefined): EmoteKey {
   const t = (tool ?? '').toLowerCase()
-  if (/^(read|notebookread|view)$/.test(t)) return 'reading'
-  if (/^(edit|multiedit|write|notebookedit|str_replace|create)/.test(t)) return 'editing'
+  if (/^(read|notebookread|view|read_file|view_image)$/.test(t)) return 'reading'
+  // Codex edits through apply_patch.
+  if (/^(edit|multiedit|write|notebookedit|str_replace|create|apply_patch)/.test(t)) return 'editing'
   if (/^(bash|powershell|shell|bashoutput|killshell|monitor)/.test(t)) return 'running'
   if (/^(grep|glob|ls|lsp|search)/.test(t)) return 'searching'
   if (/^web/.test(t)) return 'web'

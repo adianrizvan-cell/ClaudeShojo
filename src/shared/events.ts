@@ -4,7 +4,7 @@
  * signals into these, and only these reach the state machine.
  */
 
-export type EventSource = 'claude-code' | 'anthropic-api' | 'manual' | 'system' | 'external'
+export type EventSource = 'claude-code' | 'codex' | 'anthropic-api' | 'manual' | 'system' | 'external'
 
 export type LipSyncMode = 'audio' | 'text' | 'none'
 
@@ -64,7 +64,7 @@ export function parseAvatarEvent(input: unknown): AvatarEvent | null {
   if (typeof o.type !== 'string' || !(AVATAR_EVENT_TYPES as readonly string[]).includes(o.type)) return null
   const str = (v: unknown, max = 200): string | undefined =>
     typeof v === 'string' ? v.slice(0, max) : undefined
-  const source: EventSource = (['claude-code', 'anthropic-api', 'manual', 'system', 'external'] as const).includes(
+  const source: EventSource = (['claude-code', 'codex', 'anthropic-api', 'manual', 'system', 'external'] as const).includes(
     o.source as EventSource
   )
     ? (o.source as EventSource)

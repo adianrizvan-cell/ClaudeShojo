@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync
 import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { CLAUDE_CODE_HOOK_EVENTS, hookEntryFor } from '@shared/claudeCode'
+import type { AgentId } from '@shared/characters'
 
 /** Every command we install contains this marker, so we only ever touch our own entries. */
 export const HOOK_MARKER = 'claude-shojo-hook'
@@ -25,14 +26,16 @@ interface MatcherGroup {
 const fwd = (p: string): string => p.replace(/\\/g, '/')
 const q = (p: string): string => `"${fwd(p).replace(/"/g, '\\"')}"`
 
-export function buildHookCommand(runtime: HookRuntime, scriptPath: string): string {
+export function buildHookCommand(runtime: HookRuntime, scriptPath: string, agent: AgentId = 'claude-code'): string {
+  // The relay script tells the app which agent called it (Claude Code is the default).
+  const arg = agent === 'codex' ? ' codex' : ''
   if (runtime.kind === 'node') {
     const node = runtime.nodePath === 'node' ? 'node' : q(runtime.nodePath)
-    return `${node} ${q(scriptPath)}`
+    return `${node} ${q(scriptPath)}${arg}`
   }
   // Electron's own binary can act as Node. POSIX-shell env prefix: Claude Code runs hook
   // commands through bash (Git Bash on Windows).
-  return `ELECTRON_RUN_AS_NODE=1 ${q(runtime.execPath)} ${q(scriptPath)}`
+  return `ELECTRON_RUN_AS_NODE=1 ${q(runtime.execPath)} ${q(scriptPath)}${arg}`
 }
 
 function isOurs(h: HookCommand): boolean {
@@ -57,10 +60,10 @@ export function removeShojoHooks(settings: Json): Json {
 }
 
 /** Return a copy of Claude Code settings with Claude Shojo hooks (re)installed. Idempotent. */
-export function addShojoHooks(settings: Json, command: string): Json {
+export function addShojoHooks(settings: Json, command: string, events: readonly string[] = CLAUDE_CODE_HOOK_EVENTS): Json {
   const out = removeShojoHooks(settings)
   const hooks = ((out.hooks as Record<string, MatcherGroup[]>) ??= {})
-  for (const event of CLAUDE_CODE_HOOK_EVENTS) {
+  for (const event of events) {
     hooks[event] = [...(Array.isArray(hooks[event]) ? hooks[event] : []), hookEntryFor(event, command)]
   }
   return out
@@ -155,7 +158,12 @@ function loginShellNode(env: NodeJS.ProcessEnv): string | null {
 }
 
 export interface HookInstallerOptions {
+  /** Claude Code's settings.json, or Codex's hooks.json (same "hooks" shape). */
   settingsPath: string
+  /** Which agent's hooks these are (default Claude Code). */
+  agent?: AgentId
+  /** Events to subscribe to (default: Claude Code's). */
+  events?: readonly string[]
   /** ~/.claude-shojo — the hook script is copied here so app updates/moves don't break it. */
   homeDir: string
   hookSourcePath: string
@@ -170,7 +178,15 @@ export class HookInstaller {
   }
 
   get command(): string {
-    return buildHookCommand(this.opts.runtime, this.installedScriptPath)
+    return buildHookCommand(this.opts.runtime, this.installedScriptPath, this.opts.agent)
+  }
+
+  get events(): readonly string[] {
+    return this.opts.events ?? CLAUDE_CODE_HOOK_EVENTS
+  }
+
+  get settingsPath(): string {
+    return this.opts.settingsPath
   }
 
   get runtimeKind(): HookRuntime['kind'] {
@@ -221,7 +237,7 @@ export class HookInstaller {
     mkdirSync(this.opts.homeDir, { recursive: true })
     copyFileSync(this.opts.hookSourcePath, this.installedScriptPath)
     const current = this.readSettings()
-    return { backupPath: this.writeSettings(addShojoHooks(current, this.command)) }
+    return { backupPath: this.writeSettings(addShojoHooks(current, this.command, this.events)) }
   }
 
   /**
@@ -235,7 +251,7 @@ export class HookInstaller {
     if (!commands.length) return false
     const scriptStale =
       !existsSync(this.installedScriptPath) || readFileSync(this.installedScriptPath, 'utf8') !== readFileSync(this.opts.hookSourcePath, 'utf8')
-    const allEvents = listShojoHookEvents(current).length === CLAUDE_CODE_HOOK_EVENTS.length
+    const allEvents = listShojoHookEvents(current).length === this.events.length
     if (!scriptStale && allEvents && commands.length === 1 && commands[0] === this.command) return false
     this.install()
     return true

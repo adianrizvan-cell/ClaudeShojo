@@ -4,11 +4,16 @@ import { EMOTE_DESCRIPTIONS, EMOTE_EXTENSIONS, EMOTE_KEYS, type EmoteKey } from 
 import { resolveInside } from './paths'
 
 /**
- * Emote images for the thought bubble: the app's own (resources/emotes) plus the
- * user's folder (<userData>/emotes). Served as shojo://emotes/<app|user>/<key>/<file>.
+ * One character's emote images for the thought bubble: the app's own plus the user's
+ * folder. Served as shojo://emotes/<prefix><app|user>/<key>/<file> (Claude-chan has no
+ * prefix; Codex-chan's is "codex/").
  */
 export class EmoteLibrary {
-  constructor(private readonly dirs: { app: string; user: string }) {}
+  constructor(private readonly dirs: { app: string; user: string; prefix?: string }) {}
+
+  get userDir(): string {
+    return this.dirs.user
+  }
 
   list(): Record<EmoteKey, string[]> {
     const out = Object.fromEntries(EMOTE_KEYS.map((k) => [k, [] as string[]])) as Record<EmoteKey, string[]>
@@ -17,7 +22,7 @@ export class EmoteLibrary {
         const dir = join(this.dirs[source], key)
         if (!existsSync(dir)) continue
         for (const f of readdirSync(dir).sort()) {
-          if (EMOTE_EXTENSIONS.includes(extname(f).toLowerCase())) out[key].push(`shojo://emotes/${source}/${key}/${encodeURIComponent(f)}`)
+          if (EMOTE_EXTENSIONS.includes(extname(f).toLowerCase())) out[key].push(`shojo://emotes/${this.dirs.prefix ?? ''}${source}/${key}/${encodeURIComponent(f)}`)
         }
       }
     }

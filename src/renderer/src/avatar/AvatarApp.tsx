@@ -5,9 +5,11 @@ import { modelConfigFor, type Settings } from '@shared/settings'
 import type { AvatarSnapshot } from '@shared/stateMachine'
 import { EMOTE_FALLBACK, emoteFor, type EmoteKey } from '@shared/emotes'
 import { skinById } from '@shared/skins'
+import { characterById, type CharacterId } from '@shared/characters'
 import { Icon } from '../common/icons'
 import { Live2DRenderer } from './renderers/live2d'
 import { PlaceholderRenderer } from './renderers/placeholder'
+import { StickerRenderer } from './renderers/sticker'
 import type { AvatarRenderer, RendererInfo } from './renderers/types'
 import { MusicListener } from './music'
 
@@ -45,6 +47,9 @@ export function AvatarApp(): ReactElement {
   const [hover, setHover] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
   const [emotes, setEmotes] = useState<Record<EmoteKey, string[]> | null>(null)
+  /** Who she is right now: Claude-chan or Codex-chan (follows the working agent unless chosen). */
+  const [character, setCharacter] = useState<CharacterId | null>(null)
+  const characterRef = useRef<CharacterId | null>(null)
   const [emoteTick, setEmoteTick] = useState(0)
   const [dancing, setDancing] = useState(false)
   /** A short note (e.g. music capture failed); fades after a few seconds. */
@@ -61,7 +66,10 @@ export function AvatarApp(): ReactElement {
       setSnapshot(s)
     })
     void api.invoke('app:info').then(setAppInfo)
-    void api.invoke('emotes:list').then(setEmotes)
+    void api.invoke('character:get').then((c) => {
+      characterRef.current = c
+      setCharacter(c)
+    })
     const offs = [
       api.on('settings:changed', (s) => {
         settingsRef.current = s
@@ -74,7 +82,13 @@ export function AvatarApp(): ReactElement {
         if (!prev || prev.state !== s.state || prev.flash !== s.flash) rendererRef.current?.onStateChange?.(s.state, s.flash)
       }),
       api.on('cursor:update', onCursor),
-      api.on('emotes:changed', setEmotes),
+      api.on('emotes:changed', (c) => {
+        if (c === characterRef.current) void api.invoke('emotes:list', c).then(setEmotes)
+      }),
+      api.on('character:changed', (c) => {
+        characterRef.current = c
+        setCharacter(c)
+      }),
       api.on('avatar:command', (cmd) => {
         if (cmd.type === 'reloadModel') setReloadToken((n) => n + 1)
       }),
@@ -118,7 +132,20 @@ export function AvatarApp(): ReactElement {
     }
 
     void (async () => {
+      if (!character) return
       setLoad({ phase: 'loading', message: 'Loading avatar…' })
+      const who = characterById(character)
+      if (who.body === 'sticker') {
+        try {
+          const r = await StickerRenderer.create(stage, `shojo://characters/${who.id}/body.png`, who.name)
+          if (cancelled) return r.destroy()
+          swap(r)
+          setFallbackNote(null)
+        } catch (e) {
+          setLoad({ phase: 'error', message: `Could not load ${who.name}: ${(e as Error).message}` })
+        }
+        return
+      }
       if (rendererPref === 'placeholder') return usePlaceholder(null)
       const [core, models] = await Promise.all([api.invoke('core:status'), api.invoke('models:list')])
       const model: InstalledModel | undefined = models.find((m) => m.id === activeModelId)
@@ -157,7 +184,12 @@ export function AvatarApp(): ReactElement {
     return () => {
       cancelled = true
     }
-  }, [rendererPref, activeModelId, reloadToken])
+  }, [rendererPref, activeModelId, reloadToken, character])
+
+  // Her emotes follow the character.
+  useEffect(() => {
+    if (character) void api.invoke('emotes:list', character).then(setEmotes)
+  }, [character])
 
   // Per-model config (parameter overrides, expression map, scale) updates live.
   const modelConfigJson = settings && activeModelId ? JSON.stringify(settings.modelConfigs[activeModelId] ?? {}) : ''
@@ -349,6 +381,7 @@ export function AvatarApp(): ReactElement {
       data-state={snapshot?.state ?? 'idle'}
       data-sleepy={snapshot?.sleepy ? 'true' : 'false'}
       data-renderer={info?.kind ?? 'none'}
+      data-character={character ?? ''}
       data-load={load.phase}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

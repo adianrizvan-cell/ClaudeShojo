@@ -3,6 +3,7 @@ import type { ClaudeCodeStatus } from '@shared/ipc'
 import { CLAUDE_CODE_HOOK_EVENTS, hookEntryFor } from '@shared/claudeCode'
 import { useSettings, useTick } from '../../common/hooks'
 import { Notice, Row, Section, StatusDot, Toggle } from '../ui'
+import { CodexCard } from './CodexCard'
 
 const api = window.shojo
 
@@ -47,7 +48,7 @@ export function ClaudeCodeTab(): ReactElement {
     <>
       <section className={`hero ${connected ? 'is-on' : ''}`}>
         <div>
-          <h2>{connected ? 'She’s watching Claude Code' : 'Connect Claude Code'}</h2>
+          <h2>{connected ? 'Claude-chan is watching Claude Code' : 'Connect Claude Code'}</h2>
           <p>
             {connected
               ? `Last heard from Claude Code ${ago(status.lastEventAt)}.`
@@ -82,7 +83,7 @@ export function ClaudeCodeTab(): ReactElement {
       )}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
 
-      <Section title="Status">
+      <Section title="Claude Code status">
         <ul className="checks">
           <li>
             <StatusDot ok={status.userHooksInstalled} warn={!status.userHooksInstalled} />
@@ -100,10 +101,12 @@ export function ClaudeCodeTab(): ReactElement {
         </ul>
       </Section>
 
+      <CodexCard />
+
       <details className="advanced">
         <summary>Advanced</summary>
-        <Row label="Listen for Claude Code" hint="A local endpoint on 127.0.0.1 that only the hook script talks to.">
-          <Toggle checked={cc.enabled} onChange={(enabled) => void update({ integrations: { claudeCode: { enabled } } })} label="Listen for Claude Code" />
+        <Row label="Listen for Claude Code and Codex" hint="A local endpoint on 127.0.0.1 that only the hook script talks to.">
+          <Toggle checked={cc.enabled} onChange={(enabled) => void update({ integrations: { claudeCode: { enabled } } })} label="Listen for Claude Code and Codex" />
         </Row>
         <Row label="Port" hint="Change only if 47615 is taken.">
           <input

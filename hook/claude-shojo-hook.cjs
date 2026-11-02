@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
- * Claude Shojo — Claude Code hook relay.
+ * Claude Shojo — Claude Code / Codex hook relay.
  *
- * Claude Code runs this as an `async: true` command hook and writes the hook event
- * JSON to stdin. This script forwards it to the Claude Shojo desktop app on
+ * Claude Code (or Codex, with the argument `codex`) runs this as an `async: true`
+ * command hook and writes the hook event JSON to stdin. This script forwards it to the Claude Shojo desktop app on
  * 127.0.0.1 so the avatar can react. It:
  *   - never writes to stdout (so it can never be read as a hook decision),
  *   - always exits 0, even if the app is not running,
@@ -17,6 +17,7 @@ const path = require('path')
 const http = require('http')
 
 const HARD_TIMEOUT_MS = 1500
+const AGENT = process.argv[2] === 'codex' ? 'codex' : 'claude-code'
 const MAX_STDIN = 512 * 1024
 
 const done = () => process.exit(0)
@@ -53,7 +54,7 @@ else
       {
         host: '127.0.0.1',
         port: bridge.port,
-        path: '/v1/hooks/claude-code',
+        path: '/v1/hooks/' + AGENT,
         method: 'POST',
         headers: {
           'content-type': 'application/json',

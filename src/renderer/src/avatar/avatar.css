@@ -42,6 +42,24 @@ body.avatar-body,
   display: block;
 }
 
+/* A character drawn as her standing sticker (Codex-chan until she has a rig). */
+.sticker-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+.sticker-body {
+  height: 96%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  transform-origin: 50% 100%;
+  user-select: none;
+}
+
 .placeholder-svg #character {
   cursor: grab;
 }

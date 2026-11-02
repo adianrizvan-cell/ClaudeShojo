@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync, mkdirSync, chmod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CLAUDE_CODE_HOOK_EVENTS } from '@shared/claudeCode'
+import { CLAUDE_CODE_HOOK_EVENTS, CODEX_HOOK_EVENTS } from '@shared/claudeCode'
 import { HookInstaller, addShojoHooks, buildHookCommand, findNode, findOnPath, isTranslocated, listShojoHookEvents, removeShojoHooks, shojoHookCommands, stableExecPath } from '../src/main/hookInstaller'
 
 const CMD = 'node "/home/u/.claude-shojo/claude-shojo-hook.cjs"'
@@ -157,3 +157,32 @@ describe('hooks survive app moves and updates', () => {
     expect(readFileSync(now.installedScriptPath, 'utf8')).toBe(readFileSync(hookSourcePath, 'utf8'))
   })
 })
+
+describe('Codex hooks (~/.codex/hooks.json)', () => {
+  it('installs Codex\'s own events with a command that tells the relay it is Codex', () => {
+    const root = mkdtempSync(join(tmpdir(), 'shojo-codex-'))
+    const settingsPath = join(root, '.codex', 'hooks.json')
+    mkdirSync(join(root, '.codex'))
+    writeFileSync(settingsPath, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } }))
+    const inst = new HookInstaller({
+      settingsPath,
+      homeDir: join(root, '.claude-shojo'),
+      hookSourcePath: join(__dirname, '..', 'hook', 'claude-shojo-hook.cjs'),
+      runtime: { kind: 'node', nodePath: '/opt/homebrew/bin/node' },
+      agent: 'codex',
+      events: CODEX_HOOK_EVENTS
+    })
+    expect(inst.command).toMatch(/claude-shojo-hook\.cjs" codex$/)
+    inst.install()
+    const json = JSON.parse(readFileSync(settingsPath, 'utf8'))
+    expect(Object.keys(json.hooks).sort()).toEqual([...CODEX_HOOK_EVENTS].sort())
+    // The user's own hook is kept, ours is added next to it.
+    expect(json.hooks.Stop).toHaveLength(2)
+    expect(json.hooks.PreToolUse[0]).toEqual({ matcher: '*', hooks: [{ type: 'command', command: inst.command, async: true, timeout: 5 }] })
+    // Up to date: no rewrite (Codex would ask to approve a changed hook again).
+    expect(inst.repair()).toBe(false)
+    inst.uninstall()
+    expect(JSON.parse(readFileSync(settingsPath, 'utf8'))).toEqual({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } })
+  })
+})
+

@@ -22,9 +22,9 @@ function http(port: number, method: string, path: string, body?: unknown, header
   })
 }
 
-function runHook(home: string, payload: string): Promise<{ code: number | null; stdout: string }> {
+function runHook(home: string, payload: string, args: string[] = []): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [HOOK], { env: { ...process.env, SHOJO_HOME: home } })
+    const child = spawn(process.execPath, [HOOK, ...args], { env: { ...process.env, SHOJO_HOME: home } })
     let stdout = ''
     child.stdout.on('data', (c) => (stdout += c))
     child.on('exit', (code) => resolve({ code, stdout }))
@@ -106,6 +106,15 @@ describe('hook relay script (end to end)', () => {
     const r = await runHook(home, JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'abc' }))
     expect(r).toEqual({ code: 0, stdout: '' })
     expect(events).toEqual([{ type: 'prompt.submitted', source: 'claude-code', sessionId: 'abc' }])
+  })
+
+  it('marks events from Codex (relay run with "codex") as Codex', async () => {
+    const { home, events } = await start()
+    // A real Codex PreToolUse payload shape (codex-rs/hooks/schema/generated/pre-tool-use.command.input.schema.json).
+    const payload = { hook_event_name: 'PreToolUse', session_id: 'cx', turn_id: 't1', cwd: '/w', model: 'gpt', permission_mode: 'default', tool_name: 'Bash', tool_use_id: 'u1', tool_input: { command: 'npm test' }, transcript_path: null }
+    const r = await runHook(home, JSON.stringify(payload), ['codex'])
+    expect(r).toEqual({ code: 0, stdout: '' })
+    expect(events).toEqual([{ type: 'tool.start', source: 'codex', sessionId: 'cx', tool: 'Bash', detail: 'npm test' }])
   })
 
   it('exits 0 silently when the app is not running', async () => {

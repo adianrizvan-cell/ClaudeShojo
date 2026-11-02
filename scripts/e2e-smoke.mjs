@@ -24,6 +24,7 @@ const env = {
   SHOJO_USER_DATA: join(tmp, 'userData'),
   SHOJO_HOME: join(tmp, 'shojo-home'),
   CLAUDE_CONFIG_DIR: join(tmp, 'claude-config'),
+  CODEX_HOME: join(tmp, 'codex-home'),
   ELECTRON_ENABLE_LOGGING: '1'
 }
 delete env.ELECTRON_RUN_AS_NODE
@@ -147,7 +148,7 @@ try {
   const panel = await panelPromise
   await panel.waitForSelector('.masthead .mood')
   await panel.screenshot({ path: join(shots, 'panel-her.png') })
-  for (const tab of ['Claude Code', 'About']) {
+  for (const tab of ['Connections', 'About']) {
     await panel.click(`.tabs button:has-text("${tab}")`)
     await sleep(500)
     await panel.screenshot({ path: join(shots, `panel-${tab.toLowerCase().replace(' ', '-')}.png`) })
@@ -207,6 +208,40 @@ try {
     check('music bubble shows when she starts dancing and is gone after 5 s', false)
   }
   await avatar.evaluate(() => window.__shojoDebug.fakeMusic(null))
+
+  // ---- Codex: Codex-chan takes over while Codex works, and you can choose ------------------
+  {
+    const inst = await app.evaluate(() => {
+      const s = globalThis.__shojo
+      s.codexInstaller.install()
+      return { status: s.codexInstaller.status(), command: s.codexInstaller.command }
+    })
+    check('Codex hooks installed into ~/.codex/hooks.json', inst.status.installed && inst.command.endsWith(' codex'), inst.command)
+    const t = await app.evaluate(() => globalThis.__shojo.agentSelfTest('codex'))
+    check('Codex hook self-test (real script → bridge, marked as Codex)', t.ok, t.message)
+    try {
+      await avatar.waitForSelector('.avatar-root[data-character="codex"][data-renderer="sticker"][data-load="ready"]', { timeout: 10_000 })
+      await app.evaluate(() => globalThis.__shojo.dispatch({ type: 'tool.start', source: 'codex', sessionId: 'cx', tool: 'apply_patch' }))
+      await avatar.waitForSelector('.thought[data-emote="editing"] img[src*="emotes/codex/"]', { timeout: 5000 })
+      await sleep(600)
+      await avatar.screenshot({ path: join(shots, 'codex-editing.png'), omitBackground: true })
+      const hit = await avatar.evaluate(() => ({ body: window.__shojoDebug.hitTest(innerWidth / 2, innerHeight * 0.7), corner: window.__shojoDebug.hitTest(3, innerHeight - 3) }))
+      check('Codex-chan takes over for Codex: her body, her emotes, clicks only on her', hit.body && !hit.corner, JSON.stringify(hit))
+    } catch (e) {
+      check('Codex-chan takes over for Codex: her body, her emotes, clicks only on her', false, String(e).split('\n')[0])
+    }
+    await app.evaluate(() => globalThis.__shojo.dispatch({ type: 'reset', source: 'manual' }))
+    await app.evaluate(() => globalThis.__shojo.store.update({ avatar: { character: 'claude' } }))
+    try {
+      await avatar.waitForSelector('.avatar-root[data-character="claude"][data-load="ready"]:not([data-renderer="sticker"])', { timeout: 10_000 })
+      check('choosing Claude-chan switches back even after Codex spoke last', true)
+    } catch {
+      check('choosing Claude-chan switches back even after Codex spoke last', false)
+    }
+    await app.evaluate(() => globalThis.__shojo.store.update({ avatar: { character: 'auto' } }))
+    await app.evaluate(() => globalThis.__shojo.dispatch({ type: 'session.end', source: 'claude-code', sessionId: 'back' }))
+    await avatar.waitForSelector('.avatar-root[data-character="claude"]', { timeout: 10_000 })
+  }
 
   // ---- drop her near a corner: she snaps into it ---------------------------------------------
   const snap = await app.evaluate(async ({ screen }) => {

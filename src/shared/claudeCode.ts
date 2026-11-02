@@ -23,6 +23,24 @@ export const CLAUDE_CODE_HOOK_EVENTS = [
 ] as const
 export type ClaudeCodeHookEvent = (typeof CLAUDE_CODE_HOOK_EVENTS)[number]
 
+/**
+ * Codex hook events this app subscribes to (~/.codex/hooks.json). Codex's hooks use the
+ * same JSON shape and payload fields as Claude Code's (verified against openai/codex:
+ * codex-rs/protocol/src/hooks.rs and codex-rs/hooks/schema), so the same mapping applies.
+ */
+export const CODEX_HOOK_EVENTS = [
+  'SessionStart',
+  'SessionEnd',
+  'UserPromptSubmit',
+  'PreToolUse',
+  'PostToolUse',
+  'PermissionRequest',
+  'Stop',
+  'SubagentStart',
+  'SubagentStop',
+  'PreCompact'
+] as const
+
 /** Events whose matcher applies to tool names (installed with matcher "*"). */
 export const CLAUDE_CODE_TOOL_EVENTS: ReadonlySet<string> = new Set([
   'PreToolUse',

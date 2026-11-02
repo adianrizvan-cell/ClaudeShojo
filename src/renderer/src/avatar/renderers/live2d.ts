@@ -122,6 +122,8 @@ export class Live2DRenderer implements AvatarRenderer {
   private pixi: PixiLike | null = null
   private skinLayer: ContainerLike | null = null
   private skinSprites: Array<{ acc: Accessory; sprite: SpriteLike; bitten: SpriteLike | null }> = []
+  /** Make room for accessories held beside her (the lollipop): shift left and shrink a little. */
+  private room = { shift: 0, scale: 1 }
   /** When (skin time) her last success bite started. */
   private biteStart: number | null = null
   private skinTime = 0
@@ -237,10 +239,10 @@ export class Live2DRenderer implements AvatarRenderer {
     const w = parent.clientWidth
     const h = parent.clientHeight
     model.scale.set(1)
-    const fit = Math.min(w / model.width, h / model.height) * this.config.scale
+    const fit = Math.min(w / model.width, h / model.height) * this.config.scale * this.room.scale
     model.scale.set(fit)
     model.anchor.set(0.5, 1)
-    model.x = w / 2 + this.config.offsetX * w
+    model.x = w / 2 + (this.config.offsetX + this.room.shift) * w
     model.y = h + this.config.offsetY * h
   }
 
@@ -285,6 +287,9 @@ export class Live2DRenderer implements AvatarRenderer {
     this.anchors = anchors
     this.destroySkinSprites()
     this.skinLayer?.removeChildren()
+    const holdsSomething = skin.accessories.some((a) => a.anchor === 'body' && a.at[0] > 0.5)
+    this.room = holdsSomething ? { shift: -0.05, scale: 0.92 } : { shift: 0, scale: 1 }
+    this.layout()
     const internal = this.model?.internalModel
     if (!this.pixi || !this.skinLayer || !internal || !skin.accessories.length) return
     const ids = Object.values(anchors)

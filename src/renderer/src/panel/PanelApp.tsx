@@ -11,7 +11,7 @@ const api = window.shojo
 
 const TABS = [
   { id: 'her', label: 'Her' },
-  { id: 'claude-code', label: 'Claude Code' },
+  { id: 'claude-code', label: 'Connections' },
   { id: 'about', label: 'About' }
 ] as const
 type TabId = (typeof TABS)[number]['id']

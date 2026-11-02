@@ -132,6 +132,9 @@ export class BridgeServer {
     let events: AvatarEvent[] = []
     if (url === '/v1/hooks/claude-code') {
       events = mapClaudeCodeHook(body, { includeDetails: this.opts.includeToolDetails() })
+    } else if (url === '/v1/hooks/codex') {
+      // Codex hooks share Claude Code's payload shape; only the source differs.
+      events = mapClaudeCodeHook(body, { includeDetails: this.opts.includeToolDetails() }).map((e) => ({ ...e, source: 'codex' as const }))
     } else if (url === '/v1/events') {
       const list = Array.isArray(body) ? body : [body]
       events = list.map(parseAvatarEvent).filter((e): e is AvatarEvent => e !== null)

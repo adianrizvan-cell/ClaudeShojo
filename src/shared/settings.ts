@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { AVATAR_STATES } from './stateMachine'
 import { EXPRESSION_NAMES } from './live2dParams'
 import { SKIN_IDS } from './skins'
+import { CHARACTER_CHOICES } from './characters'
 
 export const DEFAULT_BRIDGE_PORT = 47615
 
@@ -57,7 +58,9 @@ export const SettingsSchema = z.object({
       /** Bob and sway to music playing on the computer (captures system audio locally). */
       danceToMusic: bool(false),
       /** Accessories drawn on her model (see shared/skins.ts). */
-      skin: z.enum(SKIN_IDS).catch('default').default('default')
+      skin: z.enum(SKIN_IDS).catch('default').default('default'),
+      /** Who she is: follow the agent that's working ('auto'), or always one character. */
+      character: z.enum(CHARACTER_CHOICES).catch('auto').default('auto')
     })
     .prefault({}),
   behavior: z

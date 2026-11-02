@@ -4,7 +4,7 @@ import type { AvatarState } from '@shared/stateMachine'
 import type { Skin } from '@shared/skins'
 
 export interface RendererInfo {
-  kind: 'live2d' | 'placeholder'
+  kind: 'live2d' | 'placeholder' | 'sticker'
   /** Display name of the loaded model. */
   name: string
   /** Logical parameters this model actually exposes (others are ignored). */

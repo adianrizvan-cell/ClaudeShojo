@@ -35,6 +35,11 @@ export function claudeConfigDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
 }
 
+/** Codex's user hooks file (~/.codex/hooks.json, or $CODEX_HOME/hooks.json). */
+export function codexHooksPath(): string {
+  return join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'hooks.json')
+}
+
 export function claudeUserSettingsPath(): string {
   const configDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
   return join(configDir, 'settings.json')

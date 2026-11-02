@@ -1,19 +1,21 @@
 import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, Menu, nativeTheme, net, protocol, session, shell, type IpcMainInvokeEvent, type Tray } from 'electron'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, watch, type FSWatcher } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AvatarStateMachine } from '@shared/stateMachine'
 import { parseAvatarEvent, type AvatarEvent } from '@shared/events'
 import { SHORTCUT_ACTIONS, type Settings, type ShortcutAction } from '@shared/settings'
-import { INVOKE_CHANNELS, type AppInfo, type ClaudeCodeStatus, type EventMap, type InvokeChannel, type InvokeMap } from '@shared/ipc'
+import { INVOKE_CHANNELS, type AppInfo, type ClaudeCodeStatus, type CodexStatus, type EventMap, type InvokeChannel, type InvokeMap } from '@shared/ipc'
 import { AvatarWindow, NATIVE_OPACITY, preloadPath } from './avatarWindow'
 import { BridgeServer } from './bridgeServer'
 import { HookInstaller, findNode, isTranslocated, stableExecPath, type HookRuntime } from './hookInstaller'
 import { buildAvatarMenu, createTray, refreshTray, type MenuActions } from './menus'
 import { ModelLibrary } from './modelLibrary'
 import { EmoteLibrary } from './emotes'
-import { claudeUserSettingsPath, resolveInside, shojoHome } from './paths'
+import { claudeUserSettingsPath, codexHooksPath, resolveInside, shojoHome } from './paths'
+import { CODEX_HOOK_EVENTS } from '@shared/claudeCode'
+import { resolveCharacter, type AgentId, type CharacterId } from '@shared/characters'
 import { SettingsStore } from './settingsStore'
 
 // ---------------------------------------------------------------------------
@@ -54,8 +56,11 @@ const library = new ModelLibrary({
   vendorDir: join(userData, 'vendor'),
   bundledCoreDir: join(resourcesDir, 'cubism')
 })
-const emotes = new EmoteLibrary({ app: join(resourcesDir, 'emotes'), user: join(userData, 'emotes') })
-let emoteWatcher: FSWatcher | null = null
+const emoteLibraries: Record<CharacterId, EmoteLibrary> = {
+  claude: new EmoteLibrary({ app: join(resourcesDir, 'emotes'), user: join(userData, 'emotes') }),
+  codex: new EmoteLibrary({ app: join(resourcesDir, 'characters', 'codex', 'emotes'), user: join(userData, 'characters', 'codex', 'emotes'), prefix: 'codex/' })
+}
+const emoteWatchers: FSWatcher[] = []
 let bridge: BridgeServer | null = null
 let tray: Tray | null = null
 let panel: BrowserWindow | null = null
@@ -72,6 +77,31 @@ const hookInstaller = new HookInstaller({
   hookSourcePath,
   runtime: hookRuntime
 })
+const codexInstaller = new HookInstaller({
+  settingsPath: codexHooksPath(),
+  homeDir: shojoHome(),
+  hookSourcePath,
+  runtime: hookRuntime,
+  agent: 'codex',
+  events: CODEX_HOOK_EVENTS
+})
+
+// Which agent she's following: the one heard from last (for character "auto").
+let lastAgent: AgentId | null = null
+const agentActivity: Record<AgentId, { count: number; lastAt: number | null }> = {
+  'claude-code': { count: 0, lastAt: null },
+  codex: { count: 0, lastAt: null }
+}
+let shownCharacter: CharacterId = 'claude'
+function currentCharacter(): CharacterId {
+  return resolveCharacter(store.get().avatar.character, lastAgent)
+}
+function refreshCharacter(): void {
+  const c = currentCharacter()
+  if (c === shownCharacter) return
+  shownCharacter = c
+  broadcast('character:changed', c)
+}
 
 const avatar = new AvatarWindow({
   preloadPath: preloadPath(),
@@ -92,6 +122,13 @@ function broadcast<C extends keyof EventMap>(channel: C, payload: EventMap[C]): 
 }
 
 function dispatch(event: AvatarEvent): void {
+  if (event.source === 'claude-code' || event.source === 'codex') {
+    const a = agentActivity[event.source]
+    a.count++
+    a.lastAt = Date.now()
+    lastAgent = event.source
+    refreshCharacter()
+  }
   machine.dispatch(event)
 }
 
@@ -197,6 +234,7 @@ store.on('change', (next: Settings, prev: Settings) => {
   broadcast('settings:changed', next)
   refreshTray(tray)
   applyStateMachineSettings(next)
+  refreshCharacter()
   if (JSON.stringify(next.shortcuts) !== JSON.stringify(prev.shortcuts)) registerShortcuts(next)
   if (next.behavior.launchAtStartup !== prev.behavior.launchAtStartup) applyLoginItem(next)
   if (JSON.stringify(next.integrations.claudeCode) !== JSON.stringify(prev.integrations.claudeCode)) void applyBridge(next)
@@ -262,23 +300,37 @@ function claudeCodeStatus(): ClaudeCodeStatus {
     hookCommand: hookInstaller.command,
     runtime: hookInstaller.runtimeKind,
     translocated: isTranslocated(process.execPath),
-    lastEventAt: bridge?.lastEventAt ?? null,
-    eventsReceived: bridge?.eventsReceived ?? 0
+    lastEventAt: agentActivity['claude-code'].lastAt,
+    eventsReceived: agentActivity['claude-code'].count
+  }
+}
+
+function codexStatus(): CodexStatus {
+  const st = codexInstaller.status()
+  return {
+    codexFound: existsSync(dirname(codexHooksPath())),
+    hooksInstalled: st.installed,
+    installedEvents: st.events,
+    hooksPath: codexHooksPath(),
+    hookCommand: codexInstaller.command,
+    lastEventAt: agentActivity.codex.lastAt,
+    eventsReceived: agentActivity.codex.count
   }
 }
 
 /** Runs the real hook relay script with synthetic payloads, end to end through the bridge. */
-async function claudeCodeSelfTest(): Promise<{ ok: boolean; message: string }> {
+async function agentSelfTest(agent: AgentId = 'claude-code'): Promise<{ ok: boolean; message: string }> {
   if (!bridge?.port) return { ok: false, message: 'The local bridge is not running. Enable the integration first.' }
   const script = existsSync(hookInstaller.installedScriptPath) ? hookInstaller.installedScriptPath : hookSourcePath
+  const args = agent === 'codex' ? [script, 'codex'] : [script]
   const runtime = hookRuntime
   const before = bridge.eventsReceived
   const run = (payload: object): Promise<number | null> =>
     new Promise((resolve) => {
       const child =
         runtime.kind === 'node'
-          ? spawn(runtime.nodePath, [script], { stdio: ['pipe', 'ignore', 'ignore'], env: { ...process.env, SHOJO_HOME: shojoHome() } })
-          : spawn(runtime.execPath, [script], {
+          ? spawn(runtime.nodePath, args, { stdio: ['pipe', 'ignore', 'ignore'], env: { ...process.env, SHOJO_HOME: shojoHome() } })
+          : spawn(runtime.execPath, args, {
               stdio: ['pipe', 'ignore', 'ignore'],
               env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', SHOJO_HOME: shojoHome() }
             })
@@ -297,7 +349,7 @@ async function claudeCodeSelfTest(): Promise<{ ok: boolean; message: string }> {
     await new Promise((r) => setTimeout(r, 700))
   }
   const received = bridge.eventsReceived - before
-  dispatch({ type: 'session.end', source: 'claude-code', sessionId: 'shojo-self-test' })
+  dispatch({ type: 'session.end', source: agent, sessionId: 'shojo-self-test' })
   return received === steps.length
     ? { ok: true, message: `Hook relay works: ${received}/${steps.length} events reached the avatar via ${runtime.kind === 'node' ? 'Node.js' : 'Electron-as-Node'}.` }
     : { ok: false, message: `Only ${received}/${steps.length} events arrived. Check that nothing else is using port ${bridge.port}.` }
@@ -349,9 +401,28 @@ const handlers: { [C in InvokeChannel]: Handler<C> } = {
       return { status: claudeCodeStatus(), error: (err as Error).message }
     }
   },
-  'claudeCode:selfTest': () => claudeCodeSelfTest(),
-  'emotes:list': () => emotes.list(),
-  'emotes:openFolder': () => void shell.openPath(emotes.ensureUserFolders()),
+  'claudeCode:selfTest': () => agentSelfTest('claude-code'),
+  'codex:status': () => codexStatus(),
+  'codex:install': () => {
+    try {
+      const { backupPath } = codexInstaller.install()
+      return { status: codexStatus(), backupPath }
+    } catch (err) {
+      return { status: codexStatus(), error: (err as Error).message }
+    }
+  },
+  'codex:uninstall': () => {
+    try {
+      codexInstaller.uninstall()
+      return { status: codexStatus() }
+    } catch (err) {
+      return { status: codexStatus(), error: (err as Error).message }
+    }
+  },
+  'codex:selfTest': () => agentSelfTest('codex'),
+  'character:get': () => currentCharacter(),
+  'emotes:list': (_e, character) => emoteLibraries[character ?? currentCharacter()].list(),
+  'emotes:openFolder': () => void shell.openPath(emoteLibraries[currentCharacter()].ensureUserFolders()),
   'app:info': (): AppInfo => ({
     version: app.getVersion(),
     platform: process.platform,
@@ -392,7 +463,11 @@ function registerProtocol(): void {
     const u = new URL(req.url)
     const file =
       u.host === 'emotes'
-          ? emotes.resolve(u.pathname)
+          ? u.pathname.startsWith('/codex/')
+            ? emoteLibraries.codex.resolve(u.pathname.slice('/codex'.length))
+            : emoteLibraries.claude.resolve(u.pathname)
+          : u.host === 'characters'
+            ? resolveInside(join(resourcesDir, 'characters'), u.pathname.replace(/^\/+/, ''))
           : u.host === 'skins'
             ? resolveInside(join(resourcesDir, 'skins'), u.pathname.replace(/^\/+/, ''))
             : library.resolveProtocolPath(u.host, u.pathname)
@@ -449,6 +524,8 @@ app.whenReady().then(async () => {
   // Installed hooks follow the app: fix them if it moved, was updated or Node.js changed.
   try {
     if (hookInstaller.repair()) console.info(`[hooks] updated the Claude Code hooks to: ${hookInstaller.command}`)
+    // Codex asks you to re-approve a changed hook, so this only rewrites it when it's really out of date.
+    if (codexInstaller.repair()) console.info(`[hooks] updated the Codex hooks to: ${codexInstaller.command}`)
   } catch (e) {
     console.warn('[hooks] could not check the Claude Code hooks:', (e as Error).message)
   }
@@ -468,19 +545,23 @@ app.whenReady().then(async () => {
   await avatar.create()
 
   // New emote images show up without a restart.
-  try {
-    mkdirSync(join(userData, 'emotes'), { recursive: true })
-    let t: NodeJS.Timeout | null = null
-    emoteWatcher = watch(join(userData, 'emotes'), { recursive: process.platform !== 'linux' }, () => {
-      if (t) clearTimeout(t)
-      t = setTimeout(() => broadcast('emotes:changed', emotes.list()), 400)
-    })
-  } catch (e) {
-    console.warn('[emotes] cannot watch the emotes folder:', e)
+  for (const [character, lib] of Object.entries(emoteLibraries) as Array<[CharacterId, EmoteLibrary]>) {
+    try {
+      mkdirSync(lib.userDir, { recursive: true })
+      let t: NodeJS.Timeout | null = null
+      emoteWatchers.push(
+        watch(lib.userDir, { recursive: process.platform !== 'linux' }, () => {
+          if (t) clearTimeout(t)
+          t = setTimeout(() => broadcast('emotes:changed', character), 400)
+        })
+      )
+    } catch (e) {
+      console.warn('[emotes] cannot watch the emotes folder:', e)
+    }
   }
 
   if (E2E) {
-    ;(globalThis as Record<string, unknown>).__shojo = { store, machine, library, avatar, bridge: () => bridge, hookInstaller, claudeCodeSelfTest, openPanel }
+    ;(globalThis as Record<string, unknown>).__shojo = { store, machine, library, avatar, bridge: () => bridge, hookInstaller, codexInstaller, claudeCodeSelfTest: () => agentSelfTest('claude-code'), agentSelfTest, currentCharacter, dispatch, openPanel }
   }
 })
 
@@ -491,7 +572,7 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
-  emoteWatcher?.close()
+  emoteWatchers.forEach((w) => w.close())
   store.flush()
   void bridge?.stop()
 })

@@ -1,10 +1,18 @@
 import type { ReactElement } from 'react'
 import type { AppInfo } from '@shared/ipc'
 import { SKINS } from '@shared/skins'
+import type { CharacterChoice } from '@shared/characters'
+import claudeIcon from '../../assets/icon.png'
 import { useSettings } from '../../common/hooks'
 import { Row, Section, Slider, Toggle } from '../ui'
 
 const api = window.shojo
+
+const WHO: Array<{ id: CharacterChoice; name: string; hint: string; pics: string[] }> = [
+  { id: 'auto', name: 'Auto', hint: 'Matches the agent that’s working', pics: [claudeIcon, 'shojo://characters/codex/body.png'] },
+  { id: 'claude', name: 'Claude-chan', hint: 'Always', pics: [claudeIcon] },
+  { id: 'codex', name: 'Codex-chan', hint: 'Always', pics: ['shojo://characters/codex/body.png'] }
+]
 
 export function HerTab({ appInfo }: { appInfo: AppInfo | null }): ReactElement {
   const [settings, update] = useSettings()
@@ -12,7 +20,32 @@ export function HerTab({ appInfo }: { appInfo: AppInfo | null }): ReactElement {
   const a = settings.avatar
   return (
     <>
-      <Section title="Outfit">
+      <Section title="Who she is">
+        <div className="who" role="radiogroup" aria-label="Who she is">
+          {WHO.map((w) => (
+            <button
+              key={w.id}
+              role="radio"
+              aria-checked={a.character === w.id}
+              className={`skin who-card ${a.character === w.id ? 'is-active' : ''}`}
+              data-character={w.id}
+              onClick={() => void update({ avatar: { character: w.id } })}
+            >
+              <span className="who-pics" aria-hidden="true">
+                {w.pics.map((p) => (
+                  <img key={p} src={p} alt="" draggable={false} />
+                ))}
+              </span>
+              <span>
+                {w.name}
+                <small>{w.hint}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Outfit" aside={<small className="muted">Claude-chan</small>}>
         <div className="skins" role="radiogroup" aria-label="Outfit">
           {SKINS.map((k) => (
             <button
