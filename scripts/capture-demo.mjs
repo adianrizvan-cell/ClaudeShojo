@@ -67,8 +67,13 @@ await app.evaluate((_e, dir) => {
     }
   })()
 }, frames)
+// Stills come from the window itself, like the video frames: a Playwright screenshot of this
+// transparent window can lag behind what's on screen (it missed the lollipop bite).
 const still = async (name) => {
-  await avatar.screenshot({ path: join(states, `${name}.png`), omitBackground: true })
+  await app.evaluate(async (_e, file) => {
+    const img = await globalThis.__shojo.avatar.win.webContents.capturePage()
+    process.mainModule.require('node:fs').writeFileSync(file, img.toPNG())
+  }, join(states, `${name}.png`))
   console.log('still', name)
 }
 const machine = (ev) => app.evaluate((_e, ev) => globalThis.__shojo.machine.dispatch(ev), ev)
