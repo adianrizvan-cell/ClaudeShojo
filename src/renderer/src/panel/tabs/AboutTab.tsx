@@ -23,11 +23,8 @@ export function AboutTab({ appInfo }: { appInfo: AppInfo | null }): ReactElement
   const mac = appInfo?.platform === 'darwin'
   return (
     <>
-      <Section title="Claude Shojo">
+      <Section title={`Version ${appInfo?.version ?? '…'}`}>
         <p>A desktop companion who shows what Claude Code is doing: she thinks, works, waits for you and celebrates when a task is done.</p>
-        <p className="muted">
-          Version {appInfo?.version ?? '…'} · Electron {appInfo?.electron ?? '…'}
-        </p>
         <div className="inline-row">
           <button className="btn btn-primary" onClick={() => void api.invoke('app:openExternal', REPO)}>
             Open on GitHub
@@ -83,7 +80,7 @@ export function AboutTab({ appInfo }: { appInfo: AppInfo | null }): ReactElement
           <li>
             <b>Live2D Cubism Core</b>, included under the Live2D Proprietary Software License; <b>Live2D Cubism Framework</b> via pixi-live2d-display (MIT).
           </li>
-          <li>PixiJS, React, Electron and zod (MIT).</li>
+          <li>PixiJS, React, Electron and zod (MIT); M PLUS Rounded 1c font (SIL Open Font License).</li>
           <li>Character art © the Claude Shojo author. Not for reuse without permission.</li>
         </ul>
         <p className="muted">“Claude” is a trademark of Anthropic. This is an unofficial fan project.</p>

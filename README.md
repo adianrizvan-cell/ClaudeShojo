@@ -111,5 +111,5 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Notes on how she was built a
 - **Code:** MIT ([LICENSE](LICENSE)).
 - **Claude-chan's artwork, model, outfits, emotes and icon** (`art/`, `resources/`, `docs/images/`): © the Claude Shojo author, all rights reserved. They aren't covered by the MIT license. Please don't reuse or redistribute them outside this app without permission.
 - **Live2D Cubism Core:** proprietary and not in this repository. Release builds include the official Core as Redistributable Code under the Live2D Proprietary Software License Agreement. **pixi-live2d-display** (MIT) embeds the Live2D Cubism Framework (Live2D Open Software License).
-- **Other libraries:** PixiJS, React, Electron and zod (MIT). Her rig is built with [PSD2Live](https://github.com/tsunehimatoi/psd2live) (GPL-3.0), which runs as a separate build tool and isn't part of the app.
+- **Other libraries:** PixiJS, React, Electron and zod (MIT). The M PLUS Rounded 1c font is under the SIL Open Font License. Her rig is built with [PSD2Live](https://github.com/tsunehimatoi/psd2live) (GPL-3.0), which runs as a separate build tool and isn't part of the app.
 - "Claude" is a trademark of Anthropic. This is an unofficial fan project; the character is an original design inspired by Claude.
