@@ -195,6 +195,19 @@ try {
   }
   await app.evaluate(() => globalThis.__shojo.machine.dispatch({ type: 'reset', source: 'manual' }))
 
+  // ---- dancing: the music bubble says hello, then gets out of the way ------------------------
+  await avatar.evaluate(() => window.__shojoDebug.fakeMusic(120))
+  try {
+    await avatar.waitForSelector('.thought[data-emote="music"]', { timeout: 5000 })
+    await avatar.waitForSelector('.thought', { state: 'detached', timeout: 7000 })
+    await sleep(1500)
+    const back = await avatar.$('.thought')
+    check('music bubble shows when she starts dancing and is gone after 5 s', !back)
+  } catch {
+    check('music bubble shows when she starts dancing and is gone after 5 s', false)
+  }
+  await avatar.evaluate(() => window.__shojoDebug.fakeMusic(null))
+
   // ---- drop her near a corner: she snaps into it ---------------------------------------------
   const snap = await app.evaluate(async ({ screen }) => {
     const a = globalThis.__shojo.avatar
