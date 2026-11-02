@@ -307,6 +307,7 @@ export function AvatarApp(): ReactElement {
       readParam: (id: string) => rendererRef.current?.readParam?.(id),
       snapshot: () => snapshotRef.current,
       hitTest: (x: number, y: number) => rendererRef.current?.hitTest(x, y) ?? false,
+      bite: () => (rendererRef.current as unknown as { debugBite?: () => unknown })?.debugBite?.() ?? null,
       meshPoints: () => (rendererRef.current as unknown as { debugMeshPoints?: () => unknown[] })?.debugMeshPoints?.() ?? [],
       /** Show a skin on another model by naming its anchor meshes (tests). */
       trySkin: (id: string, anchors: { hornLeft: string; hornRight: string; neck: string }) =>
