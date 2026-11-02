@@ -25,7 +25,7 @@ Use Codex too? Claude Shojo reacts to Codex as well. With the **Codex-chan** cha
 |:-:|:-:|:-:|:-:|
 | <img width="170" alt="Propeller cap and lollipop outfit" src="docs/images/states/skin-idle.png"><br>**Propeller cap & lollipop** | <img width="170" alt="While Claude works the propeller spins faster" src="docs/images/states/skin-working.png"><br>The propeller spins faster while Claude works | <img width="170" alt="She bites her lollipop when a task is done" src="docs/images/states/skin-bite.png"><br>Task done: she takes a bite | <img width="170" alt="The lollipop with a bite out of it" src="docs/images/states/skin-bitten.png"><br>About a second later it's whole again |
 
-The cap turns and tilts with her head.
+The cap turns and tilts with her head. Outfits fit Codex-chan too.
 
 ### Codex-chan
 

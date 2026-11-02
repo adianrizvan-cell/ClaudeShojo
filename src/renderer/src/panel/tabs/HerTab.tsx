@@ -89,7 +89,7 @@ export function HerTab({ appInfo }: { appInfo: AppInfo | null }): ReactElement {
         )}
       </Section>
 
-      <Section title="Outfit" aside={<small className="muted">Claude-chan</small>}>
+      <Section title="Outfit">
         <div className="skins" role="radiogroup" aria-label="Outfit">
           {SKINS.map((k) => (
             <button

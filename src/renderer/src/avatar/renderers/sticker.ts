@@ -16,7 +16,7 @@ export class StickerRenderer implements AvatarRenderer {
   private hop = 0
 
   private constructor(
-    private readonly stage: HTMLElement,
+    stage: HTMLElement,
     img: HTMLImageElement,
     name: string
   ) {

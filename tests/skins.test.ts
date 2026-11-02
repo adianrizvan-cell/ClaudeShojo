@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BITE, bitePose, centroid, headFrame, place, skinById, SKINS, spinRate } from '@shared/skins'
+import { BITE, bitePose, CHARACTER_ANCHORS, centroid, headFrame, pickMesh, place, skinById, SKINS, spinRate } from '@shared/skins'
 import { defaultSettings, parseSettings } from '@shared/settings'
 
 describe('skins', () => {
@@ -41,5 +41,27 @@ describe('skins', () => {
     expect(BITE.fadeFrom - BITE.chomp).toBeGreaterThanOrEqual(0.9)
     expect(bitePose((BITE.fadeFrom + BITE.done) / 2)!.whole).toBeCloseTo(0.5)
     expect(bitePose(BITE.done)).toBeNull()
+  })
+})
+
+describe('outfits on other characters', () => {
+  it('finds each character’s horn, neck and mouth meshes', () => {
+    const claudeIds = ['ArtMeshHeadwearL', 'ArtMeshHeadwearR', 'ArtMeshNeck', 'ArtMeshMouthClose']
+    const c = CHARACTER_ANCHORS.claude
+    expect(pickMesh(claudeIds, c.hornLeft)).toBe('ArtMeshHeadwearL')
+    expect(pickMesh(claudeIds, c.mouth)).toBe('ArtMeshMouthClose')
+    const x = CHARACTER_ANCHORS.codex
+    // Whatever PSD2Live calls her "headwear horn-l" layer, the horn is found (not its see-through copy).
+    for (const ids of [
+      ['ArtMeshHeadwearHornL', 'ArtMeshHeadwearHornR', 'ArtMeshNeck'],
+      ['ArtMeshHeadwearL', 'ArtMeshHeadwearR', 'ArtMeshHeadwear', 'ArtMeshNeck'],
+      ['ArtMeshHorn_SeeThroughL', 'ArtMeshHeadwearHorn2L', 'ArtMeshHeadwearHorn2R', 'ArtMeshNeck']
+    ]) {
+      expect(pickMesh(ids, x.hornLeft, x.match?.hornLeft)).toMatch(/L$/)
+      expect(pickMesh(ids, x.hornRight, x.match?.hornRight)).toMatch(/R$/)
+    }
+    expect(pickMesh(['ArtMeshFace'], x.hornLeft, x.match?.hornLeft)).toBeNull()
+    // Her neck mesh sits lower, so her body frame moves up to hold the lollipop where Claude-chan does.
+    expect(x.bodyShift?.[1]).toBeLessThan(0)
   })
 })

@@ -1,7 +1,7 @@
 import type { AnimatorOutput } from '@shared/animator'
 import { autoMapExpressions, cubismIdFor, LOGICAL_PARAMS, type ExpressionName, type LogicalParam } from '@shared/live2dParams'
 import { patchRenderOrders } from '@shared/renderOrders'
-import { ANCHOR_MESHES, BITE_MOUTH_OFFSET, bitePose, centroid, headFrame, MOUTH_MESH, place, spinRate, type Accessory, type Skin } from '@shared/skins'
+import { BITE_MOUTH_OFFSET, bitePose, CHARACTER_ANCHORS, centroid, headFrame, pickMesh, place, spinRate, type Accessory, type Skin, type SkinAnchors } from '@shared/skins'
 import type { ModelConfig } from '@shared/settings'
 import type { AvatarState } from '@shared/stateMachine'
 import type { AvatarRenderer, RendererInfo } from './types'
@@ -129,7 +129,8 @@ export class Live2DRenderer implements AvatarRenderer {
   private skinTime = 0
   private spinPhase = 0
   private state: AvatarState = 'idle'
-  private anchors = ANCHOR_MESHES
+  /** The meshes this model's accessory frames come from (resolved in setSkin). */
+  private anchors: { hornLeft: string; hornRight: string; neck: string; mouth: string | null; bodyShift: [number, number] } | null = null
 
   private constructor(container: HTMLElement, config: ModelConfig) {
     this.config = config
@@ -283,8 +284,8 @@ export class Live2DRenderer implements AvatarRenderer {
   }
 
   /** Show a skin's accessories (none for the default skin, or if the model lacks the anchor meshes). */
-  setSkin(skin: Skin, baseUrl: string, anchors: typeof ANCHOR_MESHES = ANCHOR_MESHES): void {
-    this.anchors = anchors
+  setSkin(skin: Skin, baseUrl: string, anchors: SkinAnchors = CHARACTER_ANCHORS.claude): void {
+    this.anchors = null
     this.destroySkinSprites()
     this.skinLayer?.removeChildren()
     const holdsSomething = skin.accessories.some((a) => a.anchor === 'body' && a.at[0] > 0.5)
@@ -292,11 +293,15 @@ export class Live2DRenderer implements AvatarRenderer {
     this.layout()
     const internal = this.model?.internalModel
     if (!this.pixi || !this.skinLayer || !internal || !skin.accessories.length) return
-    const ids = Object.values(anchors)
-    if (ids.some((id) => internal.getDrawableIndex(id) < 0)) {
-      console.info(`[skin] ${skin.name} needs the meshes ${ids.join(', ')}, which this model doesn't have`)
+    const ids = (internal.coreModel as unknown as { _model: { drawables: { ids: string[] } } })._model.drawables.ids
+    const hornLeft = pickMesh(ids, anchors.hornLeft, anchors.match?.hornLeft)
+    const hornRight = pickMesh(ids, anchors.hornRight, anchors.match?.hornRight)
+    const neck = pickMesh(ids, anchors.neck)
+    if (!hornLeft || !hornRight || !neck) {
+      console.info(`[skin] ${skin.name} needs horn and neck meshes (${[...anchors.hornLeft, ...anchors.neck].join(', ')}), which this model doesn't have`)
       return
     }
+    this.anchors = { hornLeft, hornRight, neck, mouth: pickMesh(ids, anchors.mouth), bodyShift: anchors.bodyShift ?? [0, 0] }
     const make = (acc: Accessory, file: string): SpriteLike => {
       const sprite = this.pixi!.Sprite.from(`${baseUrl}/${file}`)
       sprite.anchor.set(acc.pivot[0], acc.pivot[1])
@@ -325,19 +330,20 @@ export class Live2DRenderer implements AvatarRenderer {
   private updateSkin(dt: number): void {
     const internal = this.model?.internalModel
     const model = this.model
-    if (!internal || !model || !this.skinSprites.length) return
+    const anchors = this.anchors
+    if (!internal || !model || !anchors || !this.skinSprites.length) return
     this.skinTime += dt
     this.spinPhase = (this.spinPhase + dt * spinRate(this.state)) % 1
     const toScreen = (id: string): { x: number; y: number } => {
       const p = centroid(internal.getDrawableVertices(id))
       return model.toGlobal(internal.localTransform.apply(p, { x: 0, y: 0 }))
     }
-    const head = headFrame(toScreen(this.anchors.hornLeft), toScreen(this.anchors.hornRight))
-    const neck = toScreen(this.anchors.neck)
-    const body = { x: neck.x, y: neck.y, unit: head.unit, angle: 0 }
+    const head = headFrame(toScreen(anchors.hornLeft), toScreen(anchors.hornRight))
+    const neck = toScreen(anchors.neck)
+    const body = { x: neck.x + anchors.bodyShift[0] * head.unit, y: neck.y + anchors.bodyShift[1] * head.unit, unit: head.unit, angle: 0 }
     const bite = this.biteStart === null ? null : bitePose(this.skinTime - this.biteStart)
     if (!bite) this.biteStart = null
-    const m = bite && internal.getDrawableIndex(MOUTH_MESH) >= 0 ? toScreen(MOUTH_MESH) : null
+    const m = bite && anchors.mouth ? toScreen(anchors.mouth) : null
     const mouth = m && { x: m.x + BITE_MOUTH_OFFSET * head.unit * Math.cos(head.angle), y: m.y + BITE_MOUTH_OFFSET * head.unit * Math.sin(head.angle) }
     for (const { acc, sprite, bitten } of this.skinSprites) {
       if (!sprite.texture.baseTexture.valid || !sprite.texture.width) continue

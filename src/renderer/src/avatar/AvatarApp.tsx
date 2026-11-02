@@ -4,7 +4,7 @@ import type { AppInfo, CursorUpdate, InstalledModel } from '@shared/ipc'
 import { modelConfigFor, type Settings } from '@shared/settings'
 import type { AvatarSnapshot } from '@shared/stateMachine'
 import { EMOTE_FALLBACK, emoteFor, type EmoteKey } from '@shared/emotes'
-import { skinById } from '@shared/skins'
+import { CHARACTER_ANCHORS, skinById } from '@shared/skins'
 import { characterById, type CharacterId } from '@shared/characters'
 import { Icon } from '../common/icons'
 import { Live2DRenderer } from './renderers/live2d'
@@ -247,11 +247,12 @@ export function AvatarApp(): ReactElement {
         music: beat ? { phase: beat.phase, strength: beat.strength } : null
       })
       r.apply(out, dt)
-      // Outfits are Claude-chan's (they're placed on her meshes).
-      const skin = characterRef.current === 'claude' ? s.avatar.skin : 'default'
+      // Outfits fit any character with horn and neck meshes, placed from her own.
+      const skin = s.avatar.skin
+      const who = characterRef.current ?? 'claude'
       if (skin !== appliedSkin.current.id || r !== appliedSkin.current.renderer) {
         appliedSkin.current = { id: skin, renderer: r }
-        r.setSkin?.(skinById(skin), `shojo://skins/${encodeURIComponent(skin)}`)
+        r.setSkin?.(skinById(skin), `shojo://skins/${encodeURIComponent(skin)}`, CHARACTER_ANCHORS[who])
       }
     }
     raf = requestAnimationFrame(frame)
@@ -369,8 +370,8 @@ export function AvatarApp(): ReactElement {
       bite: () => (rendererRef.current as unknown as { debugBite?: () => unknown })?.debugBite?.() ?? null,
       meshPoints: () => (rendererRef.current as unknown as { debugMeshPoints?: () => unknown[] })?.debugMeshPoints?.() ?? [],
       /** Show a skin on another model by naming its anchor meshes (tests). */
-      trySkin: (id: string, anchors: { hornLeft: string; hornRight: string; neck: string }) =>
-        rendererRef.current?.setSkin?.(skinById(id), `shojo://skins/${id}`, anchors),
+      trySkin: (id: string, a: { hornLeft: string; hornRight: string; neck: string }) =>
+        rendererRef.current?.setSkin?.(skinById(id), `shojo://skins/${id}`, { hornLeft: [a.hornLeft], hornRight: [a.hornRight], neck: [a.neck], mouth: [] }),
       fakeMusic: (bpm: number | null) => (fakeBeatRef.current = bpm ? { bpm, t0: performance.now() } : null)
     }
   }, [appInfo])

@@ -1,3 +1,5 @@
+import type { CharacterId } from './characters'
+
 /**
  * Skins: accessories drawn on top of her Live2D model that follow it as it moves.
  *
@@ -83,10 +85,42 @@ export function skinById(id: string | null | undefined): Skin {
   return SKINS.find((s) => s.id === id) ?? SKINS[0]
 }
 
-/** The model meshes the frames are measured from (her PSD2Live rig's drawable IDs). */
-export const ANCHOR_MESHES = { hornLeft: 'ArtMeshHeadwearL', hornRight: 'ArtMeshHeadwearR', neck: 'ArtMeshNeck' }
-/** Where a bite goes (optional: without it she bites in place). */
-export const MOUTH_MESH = 'ArtMeshMouthClose'
+/**
+ * The model meshes a character's frames are measured from (PSD2Live drawable IDs): the
+ * first candidate the model has wins, then the first ID matching `match`. Placements are
+ * worked out on Claude-chan; `bodyShift` (head units) moves the body frame for a
+ * character whose neck mesh sits differently, so held things land in the same spot.
+ */
+export interface SkinAnchors {
+  hornLeft: string[]
+  hornRight: string[]
+  neck: string[]
+  /** Where a bite goes (optional: without it she bites in place). */
+  mouth: string[]
+  match?: { hornLeft?: RegExp; hornRight?: RegExp }
+  bodyShift?: [number, number]
+}
+
+export const CHARACTER_ANCHORS: Record<CharacterId, SkinAnchors> = {
+  claude: { hornLeft: ['ArtMeshHeadwearL'], hornRight: ['ArtMeshHeadwearR'], neck: ['ArtMeshNeck'], mouth: ['ArtMeshMouthClose'] },
+  // Her horns are "headwear horn-l/-r" in her PSD; her horn spacing and mouth height match
+  // Claude-chan's (705 vs 708 px, mouth 1.03 vs 1.02 horn widths below them), but her neck
+  // layer reaches further down, so its centre is 0.12 horn widths lower.
+  codex: {
+    hornLeft: ['ArtMeshHeadwearHornL', 'ArtMeshHeadwearL', 'ArtMeshHornL'],
+    hornRight: ['ArtMeshHeadwearHornR', 'ArtMeshHeadwearR', 'ArtMeshHornR'],
+    neck: ['ArtMeshNeck'],
+    mouth: ['ArtMeshMouthClose'],
+    match: { hornLeft: /^ArtMesh\w*Horn\w*L$/, hornRight: /^ArtMesh\w*Horn\w*R$/ },
+    bodyShift: [0, -0.12]
+  }
+}
+
+/** The mesh to use: the first candidate the model has, else the first matching ID. */
+export function pickMesh(ids: readonly string[], candidates: readonly string[], match?: RegExp): string | null {
+  const have = new Set(ids)
+  return candidates.find((c) => have.has(c)) ?? (match ? (ids.find((id) => match.test(id) && !/SeeThrough/.test(id)) ?? null) : null)
+}
 /** The bite lands this far (head units) to the right of her mouth's centre: at its corner, so her face stays visible. */
 export const BITE_MOUTH_OFFSET = 0.12
 
