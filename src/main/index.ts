@@ -9,7 +9,7 @@ import { SHORTCUT_ACTIONS, type Settings, type ShortcutAction } from '@shared/se
 import { INVOKE_CHANNELS, type AppInfo, type ClaudeCodeStatus, type EventMap, type InvokeChannel, type InvokeMap } from '@shared/ipc'
 import { AvatarWindow, NATIVE_OPACITY, preloadPath } from './avatarWindow'
 import { BridgeServer } from './bridgeServer'
-import { HookInstaller, findOnPath, type HookRuntime } from './hookInstaller'
+import { HookInstaller, findNode, isTranslocated, stableExecPath, type HookRuntime } from './hookInstaller'
 import { buildAvatarMenu, createTray, refreshTray, type MenuActions } from './menus'
 import { ModelLibrary } from './modelLibrary'
 import { EmoteLibrary } from './emotes'
@@ -60,15 +60,17 @@ let bridge: BridgeServer | null = null
 let tray: Tray | null = null
 let panel: BrowserWindow | null = null
 
+/** Node.js if it's installed; otherwise this app's own binary (from a path that survives restarts). */
 function detectHookRuntime(): HookRuntime {
-  const node = findOnPath('node')
-  return node ? { kind: 'node', nodePath: node } : { kind: 'electron', execPath: process.execPath }
+  const node = findNode()
+  return node ? { kind: 'node', nodePath: node } : { kind: 'electron', execPath: stableExecPath(process.execPath) ?? process.execPath }
 }
+const hookRuntime = detectHookRuntime()
 const hookInstaller = new HookInstaller({
   settingsPath: claudeUserSettingsPath(),
   homeDir: shojoHome(),
   hookSourcePath,
-  runtime: detectHookRuntime()
+  runtime: hookRuntime
 })
 
 const avatar = new AvatarWindow({
@@ -259,6 +261,7 @@ function claudeCodeStatus(): ClaudeCodeStatus {
     settingsPath: claudeUserSettingsPath(),
     hookCommand: hookInstaller.command,
     runtime: hookInstaller.runtimeKind,
+    translocated: isTranslocated(process.execPath),
     lastEventAt: bridge?.lastEventAt ?? null,
     eventsReceived: bridge?.eventsReceived ?? 0
   }
@@ -268,14 +271,14 @@ function claudeCodeStatus(): ClaudeCodeStatus {
 async function claudeCodeSelfTest(): Promise<{ ok: boolean; message: string }> {
   if (!bridge?.port) return { ok: false, message: 'The local bridge is not running. Enable the integration first.' }
   const script = existsSync(hookInstaller.installedScriptPath) ? hookInstaller.installedScriptPath : hookSourcePath
-  const runtime = detectHookRuntime()
+  const runtime = hookRuntime
   const before = bridge.eventsReceived
   const run = (payload: object): Promise<number | null> =>
     new Promise((resolve) => {
       const child =
         runtime.kind === 'node'
           ? spawn(runtime.nodePath, [script], { stdio: ['pipe', 'ignore', 'ignore'], env: { ...process.env, SHOJO_HOME: shojoHome() } })
-          : spawn(process.execPath, [script], {
+          : spawn(runtime.execPath, [script], {
               stdio: ['pipe', 'ignore', 'ignore'],
               env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', SHOJO_HOME: shojoHome() }
             })
@@ -425,12 +428,9 @@ app.on('web-contents-created', (_e, contents) => {
 
 app.whenReady().then(async () => {
 
-  // Microphone (optional mic lip sync) and, with "dance to music" on, system audio are
-  // the only things the app ever asks for.
-  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb, details) => {
-    const mediaTypes = (details as { mediaTypes?: string[] }).mediaTypes ?? []
-    if (permission === 'display-capture') return cb(store.get().avatar.danceToMusic)
-    cb(permission === 'media' && mediaTypes.every((t) => t === 'audio'))
+  // System audio (with "dance to music" on) is the only thing the app ever asks for.
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => {
+    cb(permission === 'display-capture' && store.get().avatar.danceToMusic)
   })
   // getDisplayMedia from the avatar: the whole screen as the source, but the renderer
   // drops the video at once and only analyses the audio loopback.
@@ -445,6 +445,13 @@ app.whenReady().then(async () => {
     },
     { useSystemPicker: false }
   )
+
+  // Installed hooks follow the app: fix them if it moved, was updated or Node.js changed.
+  try {
+    if (hookInstaller.repair()) console.info(`[hooks] updated the Claude Code hooks to: ${hookInstaller.command}`)
+  } catch (e) {
+    console.warn('[hooks] could not check the Claude Code hooks:', (e as Error).message)
+  }
 
   registerProtocol()
   registerIpc()

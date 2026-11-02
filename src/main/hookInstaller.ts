@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { CLAUDE_CODE_HOOK_EVENTS, hookEntryFor } from '@shared/claudeCode'
 
@@ -64,6 +66,18 @@ export function addShojoHooks(settings: Json, command: string): Json {
   return out
 }
 
+/** The distinct commands of the installed Claude Shojo hooks. */
+export function shojoHookCommands(settings: Json): string[] {
+  const hooks = settings.hooks as Record<string, MatcherGroup[]> | undefined
+  if (!hooks || typeof hooks !== 'object') return []
+  const out = new Set<string>()
+  for (const groups of Object.values(hooks)) {
+    if (!Array.isArray(groups)) continue
+    for (const g of groups) for (const h of g?.hooks ?? []) if (isOurs(h)) out.add(h.command!)
+  }
+  return [...out]
+}
+
 export function listShojoHookEvents(settings: Json): string[] {
   const hooks = settings.hooks as Record<string, MatcherGroup[]> | undefined
   if (!hooks || typeof hooks !== 'object') return []
@@ -90,6 +104,54 @@ export function findOnPath(name: string, env: NodeJS.ProcessEnv = process.env, p
     }
   }
   return null
+}
+
+/** macOS runs a quarantined app from a temporary, randomised copy ("App Translocation"). */
+export function isTranslocated(execPath: string): boolean {
+  return execPath.includes('/AppTranslocation/')
+}
+
+/**
+ * A path to this app's binary that will still exist after a restart. A translocated copy
+ * disappears when the app quits, so hooks pointing at it fail silently; use the same app
+ * in /Applications (or ~/Applications) instead, or null if it isn't there.
+ */
+export function stableExecPath(execPath: string, exists: (p: string) => boolean = existsSync, home = homedir()): string | null {
+  if (!isTranslocated(execPath)) return execPath
+  const m = /\/([^/]+\.app)\/(Contents\/.+)$/.exec(execPath)
+  if (!m) return null
+  for (const dir of ['/Applications', join(home, 'Applications')]) {
+    const candidate = `${dir}/${m[1]}/${m[2]}`
+    if (exists(candidate)) return candidate
+  }
+  return null
+}
+
+/** Where Node.js usually lives besides PATH: apps opened from Finder get a bare PATH. */
+export function nodeSearchDirs(home = homedir(), platform = process.platform): string[] {
+  if (platform === 'win32') return []
+  return ['/opt/homebrew/bin', '/usr/local/bin', join(home, '.volta/bin'), join(home, '.local/bin'), join(home, '.nix-profile/bin'), '/run/current-system/sw/bin']
+}
+
+/**
+ * Find Node.js for the hooks: PATH, the usual install folders, then the login shell's PATH
+ * (nvm, asdf and friends). Returns null if there's none.
+ */
+export function findNode(env: NodeJS.ProcessEnv = process.env, platform = process.platform, askShell = loginShellNode): string | null {
+  const extra = nodeSearchDirs(undefined, platform).join(delimiter)
+  const found = findOnPath('node', { ...env, PATH: [env.PATH ?? env.Path ?? '', extra].filter(Boolean).join(platform === 'win32' ? ';' : delimiter) }, platform)
+  return found ?? (platform === 'win32' ? null : askShell(env))
+}
+
+function loginShellNode(env: NodeJS.ProcessEnv): string | null {
+  try {
+    const shell = env.SHELL || '/bin/zsh'
+    const out = execFileSync(shell, ['-lic', 'command -v node'], { encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'] })
+    const path = out.trim().split('\n').pop()?.trim()
+    return path && path.startsWith('/') && existsSync(path) ? path : null
+  } catch {
+    return null
+  }
 }
 
 export interface HookInstallerOptions {
@@ -160,6 +222,23 @@ export class HookInstaller {
     copyFileSync(this.opts.hookSourcePath, this.installedScriptPath)
     const current = this.readSettings()
     return { backupPath: this.writeSettings(addShojoHooks(current, this.command)) }
+  }
+
+  /**
+   * Keep installed hooks working: if the app moved, was updated or Node.js changed, the
+   * installed command no longer matches; rewrite it (and refresh the script). Does nothing
+   * when the hooks aren't installed. Returns true if it changed anything.
+   */
+  repair(): boolean {
+    const current = this.readSettings()
+    const commands = shojoHookCommands(current)
+    if (!commands.length) return false
+    const scriptStale =
+      !existsSync(this.installedScriptPath) || readFileSync(this.installedScriptPath, 'utf8') !== readFileSync(this.opts.hookSourcePath, 'utf8')
+    const allEvents = listShojoHookEvents(current).length === CLAUDE_CODE_HOOK_EVENTS.length
+    if (!scriptStale && allEvents && commands.length === 1 && commands[0] === this.command) return false
+    this.install()
+    return true
   }
 
   uninstall(): void {

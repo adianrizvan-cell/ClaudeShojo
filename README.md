@@ -77,6 +77,7 @@ Details and troubleshooting are in [`docs/CLAUDE_CODE_INTEGRATION.md`](docs/CLAU
 |---|---|
 | macOS says the app is "damaged" | Run `xattr -cr "/Applications/Claude Shojo.app"` once after installing or updating. |
 | She doesn't react to Claude Code | Settings → Claude Code → **Test it**, then start a *new* `claude` session (running sessions don't pick up new hooks). |
+| She says she's watching Claude Code but sleeps through it | She was opened from a temporary copy macOS made (see the warning in Settings → Claude Code). Quit her, drag her into Applications, run the `xattr` command above, open her from Applications, then start a new Claude Code session. From 1.0.2 on she repairs her hooks by herself at every launch. |
 | Can't click her | Click-through is on. Press `Ctrl+Alt+Shift+L`, or use the menu bar icon. |
 | She's off-screen | Settings → Her → *Move her to the corner*. |
 | "WebGL unsupported" | GPU acceleration is off (VM, remote desktop or a blocked driver). Update your GPU drivers. |
