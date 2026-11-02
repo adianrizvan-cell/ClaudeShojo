@@ -18,6 +18,8 @@ const root = resolve(import.meta.dirname, '..')
 const out = resolve(process.argv[2] || join(root, 'demo-out'))
 const core = process.env.SHOJO_TEST_CORE
 const model = process.env.SHOJO_TEST_MODEL
+// Optional: Codex-chan's rigged model (without it she's drawn from her sticker).
+const codexModel = process.env.SHOJO_TEST_CODEX_MODEL || null
 if (!core || !model) throw new Error('Set SHOJO_TEST_CORE and SHOJO_TEST_MODEL')
 const states = join(out, 'states')
 const frames = join(out, 'frames')
@@ -42,13 +44,14 @@ const app = await electron.launch({ args, env, cwd: root, timeout: 60_000 })
 const avatar = await app.firstWindow()
 await avatar.waitForSelector('.avatar-root[data-load="ready"]', { timeout: 30_000 })
 await app.evaluate(
-  (_e, { core, model }) => {
+  (_e, { core, model, codexModel }) => {
     const s = globalThis.__shojo
     s.library.importCore(core)
+    if (codexModel) s.library.syncBundledModel(codexModel, 'codex-chan', 'Codex-chan')
     const m = s.library.importModel(model)
     s.store.update({ avatar: { activeModelId: m.id, renderer: 'live2d', scale: 1.5, eyeTracking: false, showThoughtBubble: true, snapToCorners: false } })
   },
-  { core, model }
+  { core, model, codexModel }
 )
 await avatar.waitForSelector('.avatar-root[data-renderer="live2d"][data-load="ready"]', { timeout: 60_000 })
 await sleep(2500)

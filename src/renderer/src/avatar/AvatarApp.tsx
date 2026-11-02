@@ -115,6 +115,8 @@ export function AvatarApp(): ReactElement {
   // ---- renderer selection ----------------------------------------------------
   const rendererPref = settings?.avatar.renderer
   const activeModelId = settings?.avatar.activeModelId ?? null
+  // Claude-chan uses the active model; another character uses her own bundled one.
+  const shownModelId = character && character !== 'claude' ? characterById(character).modelId : activeModelId
   useEffect(() => {
     if (!rendererPref || !stageRef.current) return
     let cancelled = false
@@ -135,9 +137,12 @@ export function AvatarApp(): ReactElement {
       if (!character) return
       setLoad({ phase: 'loading', message: 'Loading avatar…' })
       const who = characterById(character)
-      if (who.body === 'sticker') {
+      const [core, models] = await Promise.all([api.invoke('core:status'), api.invoke('models:list')])
+      const model: InstalledModel | undefined = models.find((m) => m.id === shownModelId)
+      // Without her Live2D model (or the Core), a character with a sticker is drawn from it.
+      if (who.sticker && (!core.available || !model || rendererPref === 'placeholder')) {
         try {
-          const r = await StickerRenderer.create(stage, `shojo://characters/${who.id}/body.png`, who.name)
+          const r = await StickerRenderer.create(stage, who.sticker, who.name)
           if (cancelled) return r.destroy()
           swap(r)
           setFallbackNote(null)
@@ -147,8 +152,6 @@ export function AvatarApp(): ReactElement {
         return
       }
       if (rendererPref === 'placeholder') return usePlaceholder(null)
-      const [core, models] = await Promise.all([api.invoke('core:status'), api.invoke('models:list')])
-      const model: InstalledModel | undefined = models.find((m) => m.id === activeModelId)
       const why = !core.available
         ? 'Live2D Cubism Core not installed'
         : !model
@@ -184,7 +187,7 @@ export function AvatarApp(): ReactElement {
     return () => {
       cancelled = true
     }
-  }, [rendererPref, activeModelId, reloadToken, character])
+  }, [rendererPref, shownModelId, reloadToken, character])
 
   // Her emotes follow the character.
   useEffect(() => {
@@ -192,9 +195,9 @@ export function AvatarApp(): ReactElement {
   }, [character])
 
   // Per-model config (parameter overrides, expression map, scale) updates live.
-  const modelConfigJson = settings && activeModelId ? JSON.stringify(settings.modelConfigs[activeModelId] ?? {}) : ''
+  const modelConfigJson = settings && shownModelId ? JSON.stringify(settings.modelConfigs[shownModelId] ?? {}) : ''
   useEffect(() => {
-    if (settings && activeModelId) rendererRef.current?.updateConfig?.(modelConfigFor(settings, activeModelId))
+    if (settings && shownModelId) rendererRef.current?.updateConfig?.(modelConfigFor(settings, shownModelId))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modelConfigJson])
 
@@ -243,9 +246,11 @@ export function AvatarApp(): ReactElement {
         music: beat ? { phase: beat.phase, strength: beat.strength } : null
       })
       r.apply(out, dt)
-      if (s.avatar.skin !== appliedSkin.current.id || r !== appliedSkin.current.renderer) {
-        appliedSkin.current = { id: s.avatar.skin, renderer: r }
-        r.setSkin?.(skinById(s.avatar.skin), `shojo://skins/${encodeURIComponent(s.avatar.skin)}`)
+      // Outfits are Claude-chan's (they're placed on her meshes).
+      const skin = characterRef.current === 'claude' ? s.avatar.skin : 'default'
+      if (skin !== appliedSkin.current.id || r !== appliedSkin.current.renderer) {
+        appliedSkin.current = { id: skin, renderer: r }
+        r.setSkin?.(skinById(skin), `shojo://skins/${encodeURIComponent(skin)}`)
       }
     }
     raf = requestAnimationFrame(frame)

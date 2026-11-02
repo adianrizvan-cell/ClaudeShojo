@@ -10,7 +10,7 @@ describe('characters', () => {
     expect(resolveCharacter('auto', 'claude-code')).toBe('claude')
     expect(resolveCharacter('claude', 'codex')).toBe('claude')
     expect(resolveCharacter('codex', 'claude-code')).toBe('codex')
-    expect(characterById('codex')).toMatchObject({ name: 'Codex-chan', agent: 'codex', body: 'sticker' })
+    expect(characterById('codex')).toMatchObject({ name: 'Codex-chan', agent: 'codex', modelId: 'codex-chan' })
   })
 
   it('has a character setting that defaults to following the agent', () => {

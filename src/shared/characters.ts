@@ -12,16 +12,15 @@ export interface Character {
   name: string
   agent: AgentId
   agentName: string
-  /**
-   * How she's drawn: Claude-chan is a rigged Live2D model; Codex-chan is her standing
-   * sticker (resources/characters/codex/body.png) until she has a rig of her own.
-   */
-  body: 'live2d' | 'sticker'
+  /** Her bundled Live2D model (resources/models/<id>), installed into the model library. */
+  modelId: string
+  /** Drawn instead when her model isn't available: her standing sticker. */
+  sticker?: string
 }
 
 export const CHARACTERS: readonly Character[] = [
-  { id: 'claude', name: 'Claude-chan', agent: 'claude-code', agentName: 'Claude Code', body: 'live2d' },
-  { id: 'codex', name: 'Codex-chan', agent: 'codex', agentName: 'Codex', body: 'sticker' }
+  { id: 'claude', name: 'Claude-chan', agent: 'claude-code', agentName: 'Claude Code', modelId: 'claude-chan' },
+  { id: 'codex', name: 'Codex-chan', agent: 'codex', agentName: 'Codex', modelId: 'codex-chan', sticker: 'shojo://characters/codex/body.png' }
 ]
 
 export const CHARACTER_CHOICES = ['auto', 'claude', 'codex'] as const

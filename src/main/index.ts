@@ -15,7 +15,7 @@ import { ModelLibrary } from './modelLibrary'
 import { EmoteLibrary } from './emotes'
 import { claudeUserSettingsPath, codexHooksPath, resolveInside, shojoHome } from './paths'
 import { CODEX_HOOK_EVENTS } from '@shared/claudeCode'
-import { resolveCharacter, type AgentId, type CharacterId } from '@shared/characters'
+import { CHARACTERS, resolveCharacter, type AgentId, type CharacterId } from '@shared/characters'
 import { SettingsStore } from './settingsStore'
 
 // ---------------------------------------------------------------------------
@@ -243,16 +243,20 @@ store.on('change', (next: Settings, prev: Settings) => {
 })
 
 /** Claude-chan ships inside the app (resources/models): install her and pick her the first time. */
+/** Install the characters' bundled models; Claude-chan's becomes the active model. */
 function installBundledModel(): void {
-  const dir = join(resourcesDir, 'models', 'claude-chan')
-  const entry = existsSync(dir) ? readdirSync(dir).find((f) => f.endsWith('.model3.json')) : undefined
-  if (!entry) return
-  try {
-    const { model, firstInstall } = library.syncBundledModel(join(dir, entry), 'claude-chan', 'Claude-chan')
-    const active = store.get().avatar.activeModelId
-    if (firstInstall || !active || !library.get(active)) store.update({ avatar: { activeModelId: model.id } })
-  } catch (e) {
-    console.error('[models] could not install the bundled model:', e)
+  for (const c of CHARACTERS) {
+    const dir = join(resourcesDir, 'models', c.modelId)
+    const entry = existsSync(dir) ? readdirSync(dir).find((f) => f.endsWith('.model3.json')) : undefined
+    if (!entry) continue
+    try {
+      const { model, firstInstall } = library.syncBundledModel(join(dir, entry), c.modelId, c.name)
+      if (c.id !== 'claude') continue
+      const active = store.get().avatar.activeModelId
+      if (firstInstall || !active || !library.get(active)) store.update({ avatar: { activeModelId: model.id } })
+    } catch (e) {
+      console.error(`[models] could not install ${c.name}'s bundled model:`, e)
+    }
   }
 }
 
