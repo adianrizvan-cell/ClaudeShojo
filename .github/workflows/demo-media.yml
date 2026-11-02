@@ -33,17 +33,11 @@ jobs:
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p claude-chan-model.zip -D "$RUNNER_TEMP/demo" && echo "model from $tag" && break
           done
           unzip -q "$RUNNER_TEMP/demo/claude-chan-model.zip" -d "$RUNNER_TEMP/demo/model"
-          # Codex-chan's rig, if a release has one (otherwise she's recorded as her sticker).
-          for tag in $(gh release list --repo "$GITHUB_REPOSITORY" --limit 20 --json tagName --jq '.[].tagName'); do
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p codex-chan-model.zip -D "$RUNNER_TEMP/demo" && echo "codex model from $tag" && break
-          done
-          [ -f "$RUNNER_TEMP/demo/codex-chan-model.zip" ] && unzip -q "$RUNNER_TEMP/demo/codex-chan-model.zip" -d "$RUNNER_TEMP/demo/codex-model" || true
       - name: Record
         env:
           SHOJO_E2E_SOFTWARE_GL: '1'
         run: |
           model=$(ls "$RUNNER_TEMP"/demo/model/*.model3.json | head -1)
-          export SHOJO_TEST_CODEX_MODEL=$(ls "$RUNNER_TEMP"/demo/codex-model/*.model3.json 2>/dev/null | head -1)
           for attempt in 1 2 3; do
             SHOJO_TEST_CORE="$RUNNER_TEMP/demo/live2dcubismcore.min.js" SHOJO_TEST_MODEL="$model" \
               xvfb-run -a node scripts/capture-demo.mjs "$RUNNER_TEMP/demo/out" && break

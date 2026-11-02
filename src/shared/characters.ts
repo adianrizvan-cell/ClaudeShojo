@@ -12,15 +12,18 @@ export interface Character {
   name: string
   agent: AgentId
   agentName: string
-  /** Her bundled Live2D model (resources/models/<id>), installed into the model library. */
+  /** Her Live2D model's id in the model library. */
   modelId: string
-  /** Drawn instead when her model isn't available: her standing sticker. */
-  sticker?: string
+  /**
+   * Not built into the app: she comes as a character pack (.shojopack) and exists only
+   * once it's installed (see src/main/characterPacks.ts).
+   */
+  pack?: boolean
 }
 
 export const CHARACTERS: readonly Character[] = [
   { id: 'claude', name: 'Claude-chan', agent: 'claude-code', agentName: 'Claude Code', modelId: 'claude-chan' },
-  { id: 'codex', name: 'Codex-chan', agent: 'codex', agentName: 'Codex', modelId: 'codex-chan', sticker: 'shojo://characters/codex/body.png' }
+  { id: 'codex', name: 'Codex-chan', agent: 'codex', agentName: 'Codex', modelId: 'codex-chan', pack: true }
 ]
 
 export const CHARACTER_CHOICES = ['auto', 'claude', 'codex'] as const
@@ -33,8 +36,23 @@ export function characterForAgent(agent: AgentId): CharacterId {
   return CHARACTERS.find((c) => c.agent === agent)?.id ?? 'claude'
 }
 
-/** Who to show: the chosen character, or with "auto" the agent heard from last (Claude-chan before any). */
-export function resolveCharacter(choice: CharacterChoice, lastAgent: AgentId | null): CharacterId {
-  if (choice !== 'auto') return choice
-  return lastAgent ? characterForAgent(lastAgent) : 'claude'
+/**
+ * Who to show: the chosen character, or with "auto" the agent heard from last (Claude-chan
+ * before any). A character that isn't installed (a pack you don't have) falls back to Claude-chan.
+ */
+export function resolveCharacter(choice: CharacterChoice, lastAgent: AgentId | null, installed: ReadonlySet<CharacterId> = new Set(['claude'])): CharacterId {
+  const want = choice !== 'auto' ? choice : lastAgent ? characterForAgent(lastAgent) : 'claude'
+  return installed.has(want) ? want : 'claude'
+}
+
+/** What the app knows about each character right now. */
+export interface CharacterInfo {
+  id: CharacterId
+  name: string
+  installed: boolean
+  /** For a pack: its version, and a picture of her (shojo:// URL) for settings. */
+  version?: string
+  picture?: string
+  /** Her standing sticker, drawn when her Live2D model can't be. */
+  sticker?: string
 }

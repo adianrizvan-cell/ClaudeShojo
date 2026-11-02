@@ -3,7 +3,7 @@ import type { DeepPartial, Settings } from './settings'
 import type { AvatarSnapshot } from './stateMachine'
 import type { Model3Summary } from './model3'
 import type { EmoteKey } from './emotes'
-import type { CharacterId } from './characters'
+import type { CharacterId, CharacterInfo } from './characters'
 
 export interface InstalledModel {
   id: string
@@ -104,6 +104,10 @@ export interface InvokeMap {
   'codex:selfTest': { args: []; result: { ok: boolean; message: string } }
   /** Who she is right now (the chosen character, or the agent heard from last). */
   'character:get': { args: []; result: CharacterId }
+  'characters:list': { args: []; result: CharacterInfo[] }
+  /** Install a character pack: from `path`, or one you pick in a file dialog. */
+  'characters:install': { args: [path?: string]; result: { ok: boolean; name?: string; error?: string } }
+  'characters:remove': { args: [id: CharacterId]; result: void }
   'emotes:list': { args: [character?: CharacterId]; result: Record<EmoteKey, string[]> }
   'emotes:openFolder': { args: []; result: void }
   'app:info': { args: []; result: AppInfo }
@@ -124,6 +128,7 @@ export interface EventMap {
   /** A character's emote folder changed. */
   'emotes:changed': CharacterId
   'character:changed': CharacterId
+  'characters:changed': CharacterInfo[]
 }
 
 export type InvokeChannel = keyof InvokeMap
@@ -155,6 +160,9 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'codex:uninstall',
   'codex:selfTest',
   'character:get',
+  'characters:list',
+  'characters:install',
+  'characters:remove',
   'emotes:list',
   'emotes:openFolder',
   'app:info',
@@ -172,7 +180,8 @@ export const EVENT_CHANNELS: readonly EventChannel[] = [
   'avatar:visibility',
   'panel:navigate',
   'emotes:changed',
-  'character:changed'
+  'character:changed',
+  'characters:changed'
 ]
 
 /** The API exposed on `window.shojo` by the preload script. */

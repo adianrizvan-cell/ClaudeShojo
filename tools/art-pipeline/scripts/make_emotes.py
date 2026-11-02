@@ -6,11 +6,11 @@ smooth white border around everything that isn't background (stray bits such as 
 drops or text are merged into one shape), and the original pixels are kept inside.
 Portraits (a full illustration): a round crop with a white ring and a dark outline.
 
-    python3 tools/art-pipeline/scripts/make_emotes.py [--size 256] [--character codex]
+    python3 tools/art-pipeline/scripts/make_emotes.py [--size 256] [--character NAME]
 
-With --character codex it reads art/characters/codex/emotes and writes
-resources/characters/codex/emotes, plus her stand-in body (body.png, from the standing
-sticker named by "body" in emotes.json) until she has a Live2D rig.
+With --character NAME it reads art/characters/NAME/emotes and writes
+resources/characters/NAME/emotes, plus a sticker (body.png) from the drawing named by
+"_body" in that emotes.json.
 """
 from __future__ import annotations
 

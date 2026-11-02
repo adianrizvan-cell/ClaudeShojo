@@ -18,8 +18,6 @@ const root = resolve(import.meta.dirname, '..')
 const out = resolve(process.argv[2] || join(root, 'demo-out'))
 const core = process.env.SHOJO_TEST_CORE
 const model = process.env.SHOJO_TEST_MODEL
-// Optional: Codex-chan's rigged model (without it she's drawn from her sticker).
-const codexModel = process.env.SHOJO_TEST_CODEX_MODEL || null
 if (!core || !model) throw new Error('Set SHOJO_TEST_CORE and SHOJO_TEST_MODEL')
 const states = join(out, 'states')
 const frames = join(out, 'frames')
@@ -44,14 +42,13 @@ const app = await electron.launch({ args, env, cwd: root, timeout: 60_000 })
 const avatar = await app.firstWindow()
 await avatar.waitForSelector('.avatar-root[data-load="ready"]', { timeout: 30_000 })
 await app.evaluate(
-  (_e, { core, model, codexModel }) => {
+  (_e, { core, model }) => {
     const s = globalThis.__shojo
     s.library.importCore(core)
-    if (codexModel) s.library.syncBundledModel(codexModel, 'codex-chan', 'Codex-chan')
     const m = s.library.importModel(model)
     s.store.update({ avatar: { activeModelId: m.id, renderer: 'live2d', scale: 1.5, eyeTracking: false, showThoughtBubble: true, snapToCorners: false } })
   },
-  { core, model, codexModel }
+  { core, model }
 )
 await avatar.waitForSelector('.avatar-root[data-renderer="live2d"][data-load="ready"]', { timeout: 60_000 })
 await sleep(2500)
@@ -167,29 +164,6 @@ await still('skin-bitten')
 await sleep(2500)
 await machine({ type: 'reset', source: 'manual' })
 await sleep(1000)
-
-// Codex: Codex-chan takes over while Codex works (events through the app, as Codex's hooks send them).
-const codex = (ev) => app.evaluate((_e, ev) => globalThis.__shojo.dispatch({ source: 'codex', sessionId: 'codex-demo', ...ev }), ev)
-await app.evaluate(() => globalThis.__shojo.store.update({ avatar: { skin: 'default' } }))
-await codex({ type: 'prompt.submitted' })
-await avatar.waitForSelector('.avatar-root[data-character="codex"][data-load="ready"]', { timeout: 15_000 })
-await waitFor('.thought[data-emote="thinking"]')
-await sleep(1200)
-await still('codex-thinking')
-await codex({ type: 'tool.start', tool: 'apply_patch' })
-await waitFor('.thought[data-emote="editing"]')
-await sleep(1500)
-await still('codex-editing')
-await codex({ type: 'tool.end', tool: 'apply_patch', ok: true })
-await codex({ type: 'turn.complete' })
-await waitFor('.thought[data-emote="success"]')
-await sleep(300)
-await still('codex-success')
-await sleep(2500)
-// Back to Claude-chan when Claude Code speaks again.
-await app.evaluate(() => globalThis.__shojo.dispatch({ type: 'reset', source: 'claude-code', sessionId: 'demo' }))
-await avatar.waitForSelector('.avatar-root[data-character="claude"][data-load="ready"]', { timeout: 30_000 })
-await sleep(1500)
 
 const recorded = await app.evaluate(async () => {
   globalThis.__rec.stop = true

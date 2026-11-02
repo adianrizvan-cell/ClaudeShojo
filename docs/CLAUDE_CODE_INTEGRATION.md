@@ -75,4 +75,4 @@ Settings → **Connections** → **Connect Codex** installs the same relay into 
 - Events: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `SubagentStart`, `SubagentStop`, `PreCompact`.
 - Codex runs user hooks only after you trust them: it asks at startup, or use `/hooks`. A changed command counts as a new hook, so the app only rewrites it when it's really out of date.
 - Hooks are a stable feature in current Codex (`[features] hooks`, on by default).
-- With *Who she is: Auto*, the character follows the agent that sent the latest event: Codex-chan for Codex, Claude-chan for Claude Code.
+- With *Who she is: Auto*, the character follows the agent that sent the latest event: Codex-chan for Codex (when her character pack is installed), Claude-chan for Claude Code.

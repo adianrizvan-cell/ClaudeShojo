@@ -1,6 +1,6 @@
-import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, Menu, nativeTheme, net, protocol, session, shell, type IpcMainInvokeEvent, type Tray } from 'electron'
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, protocol, session, shell, type IpcMainInvokeEvent, type Tray } from 'electron'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, watch, type FSWatcher } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { AvatarStateMachine } from '@shared/stateMachine'
@@ -15,7 +15,8 @@ import { ModelLibrary } from './modelLibrary'
 import { EmoteLibrary } from './emotes'
 import { claudeUserSettingsPath, codexHooksPath, resolveInside, shojoHome } from './paths'
 import { CODEX_HOOK_EVENTS } from '@shared/claudeCode'
-import { CHARACTERS, resolveCharacter, type AgentId, type CharacterId } from '@shared/characters'
+import { CHARACTERS, resolveCharacter, type AgentId, type CharacterId, type CharacterInfo } from '@shared/characters'
+import { CharacterPacks } from './characterPacks'
 import { SettingsStore } from './settingsStore'
 
 // ---------------------------------------------------------------------------
@@ -58,8 +59,10 @@ const library = new ModelLibrary({
 })
 const emoteLibraries: Record<CharacterId, EmoteLibrary> = {
   claude: new EmoteLibrary({ app: join(resourcesDir, 'emotes'), user: join(userData, 'emotes') }),
-  codex: new EmoteLibrary({ app: join(resourcesDir, 'characters', 'codex', 'emotes'), user: join(userData, 'characters', 'codex', 'emotes'), prefix: 'codex/' })
+  codex: new EmoteLibrary({ app: join(userData, 'packs', 'codex', 'emotes'), user: join(userData, 'characters', 'codex', 'emotes'), prefix: 'codex/' })
 }
+// Characters that aren't built in (Codex-chan) come as installable packs.
+const packs = new CharacterPacks(join(userData, 'packs'))
 const emoteWatchers: FSWatcher[] = []
 let bridge: BridgeServer | null = null
 let tray: Tray | null = null
@@ -93,8 +96,41 @@ const agentActivity: Record<AgentId, { count: number; lastAt: number | null }> =
   codex: { count: 0, lastAt: null }
 }
 let shownCharacter: CharacterId = 'claude'
+function installedCharacters(): Set<CharacterId> {
+  return new Set<CharacterId>(['claude', ...packs.installed().map((m) => m.id)])
+}
 function currentCharacter(): CharacterId {
-  return resolveCharacter(store.get().avatar.character, lastAgent)
+  return resolveCharacter(store.get().avatar.character, lastAgent, installedCharacters())
+}
+function characterInfos(): CharacterInfo[] {
+  return CHARACTERS.map((c) => {
+    if (!c.pack) return { id: c.id, name: c.name, installed: true }
+    const m = packs.get(c.id)
+    if (!m) return { id: c.id, name: c.name, installed: false }
+    const sticker = m.sticker ? `shojo://packs/${c.id}/${m.sticker.split('/').map(encodeURIComponent).join('/')}` : undefined
+    return { id: c.id, name: m.name, installed: true, version: m.version, picture: sticker ?? emoteLibraries[c.id].list().thinking[0], sticker }
+  })
+}
+/** Put a pack character's Live2D model into the model library (or take it out). */
+function syncPackModel(id: CharacterId): void {
+  const c = CHARACTERS.find((x) => x.id === id)!
+  const m = packs.get(id)
+  if (!m?.model) {
+    if (library.get(c.modelId)) library.remove(c.modelId)
+    return
+  }
+  try {
+    library.syncBundledModel(join(packs.packDir(id), m.model), c.modelId, m.name)
+  } catch (e) {
+    console.error(`[packs] could not install ${m.name}'s model:`, e)
+  }
+}
+function packsChanged(id: CharacterId): void {
+  syncPackModel(id)
+  broadcast('characters:changed', characterInfos())
+  broadcast('emotes:changed', id)
+  broadcast('models:changed', library.list())
+  refreshCharacter()
 }
 function refreshCharacter(): void {
   const c = currentCharacter()
@@ -246,6 +282,10 @@ store.on('change', (next: Settings, prev: Settings) => {
 /** Install the characters' bundled models; Claude-chan's becomes the active model. */
 function installBundledModel(): void {
   for (const c of CHARACTERS) {
+    if (c.pack) {
+      syncPackModel(c.id)
+      continue
+    }
     const dir = join(resourcesDir, 'models', c.modelId)
     const entry = existsSync(dir) ? readdirSync(dir).find((f) => f.endsWith('.model3.json')) : undefined
     if (!entry) continue
@@ -425,6 +465,31 @@ const handlers: { [C in InvokeChannel]: Handler<C> } = {
   },
   'codex:selfTest': () => agentSelfTest('codex'),
   'character:get': () => currentCharacter(),
+  'characters:list': () => characterInfos(),
+  'characters:install': async (e, path) => {
+    let file = path
+    if (!file) {
+      const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
+      const r = await dialog.showOpenDialog(win!, {
+        title: 'Add a character',
+        filters: [{ name: 'Claude Shojo character', extensions: ['shojopack', 'zip'] }],
+        properties: ['openFile']
+      })
+      if (r.canceled || !r.filePaths[0]) return { ok: false }
+      file = r.filePaths[0]
+    }
+    try {
+      const m = packs.install(readFileSync(file))
+      packsChanged(m.id)
+      return { ok: true, name: m.name }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+  },
+  'characters:remove': (_e, id) => {
+    packs.remove(id)
+    packsChanged(id)
+  },
   'emotes:list': (_e, character) => emoteLibraries[character ?? currentCharacter()].list(),
   'emotes:openFolder': () => void shell.openPath(emoteLibraries[currentCharacter()].ensureUserFolders()),
   'app:info': (): AppInfo => ({
@@ -470,8 +535,8 @@ function registerProtocol(): void {
           ? u.pathname.startsWith('/codex/')
             ? emoteLibraries.codex.resolve(u.pathname.slice('/codex'.length))
             : emoteLibraries.claude.resolve(u.pathname)
-          : u.host === 'characters'
-            ? resolveInside(join(resourcesDir, 'characters'), u.pathname.replace(/^\/+/, ''))
+          : u.host === 'packs'
+            ? packs.resolve(u.pathname)
           : u.host === 'skins'
             ? resolveInside(join(resourcesDir, 'skins'), u.pathname.replace(/^\/+/, ''))
             : library.resolveProtocolPath(u.host, u.pathname)
@@ -565,7 +630,7 @@ app.whenReady().then(async () => {
   }
 
   if (E2E) {
-    ;(globalThis as Record<string, unknown>).__shojo = { store, machine, library, avatar, bridge: () => bridge, hookInstaller, codexInstaller, claudeCodeSelfTest: () => agentSelfTest('claude-code'), agentSelfTest, currentCharacter, dispatch, openPanel }
+    ;(globalThis as Record<string, unknown>).__shojo = { store, machine, library, avatar, bridge: () => bridge, hookInstaller, codexInstaller, claudeCodeSelfTest: () => agentSelfTest('claude-code'), agentSelfTest, currentCharacter, dispatch, packs, packsChanged, openPanel }
   }
 })
 

@@ -535,6 +535,23 @@ kbd {
 .who-pics img + img {
   margin-left: -12px;
 }
+.who-add {
+  border-style: dashed;
+}
+.who-pics-empty {
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2px dashed var(--line);
+  color: var(--muted);
+  font-size: 20px;
+}
+.pack-line {
+  margin: -4px 0 8px;
+  font-size: 13px;
+}
 .section-head {
   display: flex;
   align-items: baseline;

@@ -4,7 +4,7 @@
 
 **Claude-chan lives on your desktop and shows you what Claude Code is doing.** She's a Live2D demon girl who sits on top of your windows, even full-screen apps. When Claude thinks, she thinks. When it reads, edits or runs commands, a thought bubble shows it. When it needs your approval she waits for you, and when a task is done she celebrates.
 
-Use Codex too? **Codex-chan** takes over whenever Codex is working, with her own thought-bubble emotes, and Claude-chan comes back when Claude Code does.
+Use Codex too? Claude Shojo reacts to Codex as well. With the **Codex-chan** character pack (sold separately), she takes over whenever Codex is working, with her own model and emotes, and Claude-chan comes back when Claude Code does.
 
 <p align="center">
   <img width="300" alt="Demo: Claude Code works on a task; she thinks, reads, edits, waits for approval, runs the tests and celebrates" src="docs/images/demo.webp" />
@@ -29,11 +29,7 @@ The cap turns and tilts with her head.
 
 ### Codex-chan
 
-| | | |
-|:-:|:-:|:-:|
-| <img width="170" alt="Codex-chan thinking" src="docs/images/states/codex-thinking.png"><br>**Thinking** | <img width="170" alt="Codex-chan editing code" src="docs/images/states/codex-editing.png"><br>**Editing code** | <img width="170" alt="Codex-chan done" src="docs/images/states/codex-success.png"><br>**Done!** |
-
-She appears when Codex is working, or always if you pick her in Settings → Her → *Who she is*. She doesn't have a Live2D rig yet, so she's drawn from her standing sticker: she sways, breathes and hops when a task is done, but her face doesn't move like Claude-chan's.
+Codex-chan is a separate character pack (a `.shojopack` file). Add it in Settings → Her → **Add Codex-chan…**; from then on she appears whenever Codex is working, or always if you pick her under *Who she is*. Without the pack, Codex events show Claude-chan.
 
 ## Install (macOS)
 
@@ -67,7 +63,7 @@ Everything she needs is built in, including the Live2D Cubism Core and her rigge
 |:-:|:-:|:-:|
 | <img width="260" alt="Her settings: who she is, outfit, size, stay on top, snapping, click-through, reactions" src="docs/images/panel-her.png"> | <img width="260" alt="Claude Code and Codex connections" src="docs/images/panel-connections.png"> | <img width="260" alt="About, shortcuts and your data" src="docs/images/panel-about.png"> |
 
-- **Who she is:** *Auto* shows Claude-chan for Claude Code and Codex-chan for Codex (whoever was heard from last); or pick one to keep her.
+- **Who she is:** *Auto* shows Claude-chan for Claude Code and, with her pack, Codex-chan for Codex (whoever was heard from last); or pick one to keep her.
 - **Thought bubble:** emotes for thinking, reading, editing, running commands, searching, the web, waiting, done, errors, napping and music. To use your own pictures, click *Open emotes folder* and drop images into a state's folder.
 - **Dance to music:** she nods on the beat and sways to whatever your computer is playing. The sound is analysed on your computer and never recorded. macOS asks once for Screen & System Audio Recording permission; only the audio is used.
 - **Stay on top:** keeps her over other windows and full-screen apps, on every desktop.
@@ -88,7 +84,7 @@ Details and troubleshooting are in [`docs/CLAUDE_CODE_INTEGRATION.md`](docs/CLAU
 |---|---|
 | macOS says the app is "damaged" | Run `xattr -cr "/Applications/Claude Shojo.app"` once after installing or updating. |
 | She doesn't react to Claude Code | Settings → Connections → **Test it**, then start a *new* `claude` session (running sessions don't pick up new hooks). |
-| Codex-chan never shows up | Settings → Connections → **Connect Codex**, start a new Codex session and approve Claude Shojo's hooks when Codex asks (or in `/hooks`). |
+| Codex-chan never shows up | Add her pack (Settings → Her → **Add Codex-chan…**), then Settings → Connections → **Connect Codex**, start a new Codex session and approve Claude Shojo's hooks when Codex asks (or in `/hooks`). |
 | She says she's watching Claude Code but sleeps through it | She was opened from a temporary copy macOS made (see the warning in Settings → Connections). Quit her, drag her into Applications, run the `xattr` command above, open her from Applications, then start a new Claude Code session. From 1.0.2 on she repairs her hooks by herself at every launch. |
 | Can't click her | Click-through is on. Press `Ctrl+Alt+Shift+L`, or use the menu bar icon. |
 | She's off-screen | Settings → Her → *Move her to the corner*. |
@@ -122,7 +118,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Notes on how she was built a
 ## Licenses
 
 - **Code:** MIT ([LICENSE](LICENSE)).
-- **Claude-chan's and Codex-chan's artwork, model, outfits, emotes and icon** (`art/`, `resources/`, `docs/images/`): © the Claude Shojo author, all rights reserved. They aren't covered by the MIT license. Please don't reuse or redistribute them outside this app without permission.
+- **Claude-chan's artwork, model, outfits, emotes and icon** (`art/`, `resources/`, `docs/images/`), and Codex-chan's pack: © the Claude Shojo author, all rights reserved. They aren't covered by the MIT license. Please don't reuse or redistribute them outside this app without permission.
 - **Live2D Cubism Core:** proprietary and not in this repository. Release builds include the official Core as Redistributable Code under the Live2D Proprietary Software License Agreement. **pixi-live2d-display** (MIT) embeds the Live2D Cubism Framework (Live2D Open Software License).
 - **Other libraries:** PixiJS, React, Electron and zod (MIT). The M PLUS Rounded 1c font is under the SIL Open Font License. Her rig is built with [PSD2Live](https://github.com/tsunehimatoi/psd2live) (GPL-3.0), which runs as a separate build tool and isn't part of the app.
 - "Claude" is a trademark of Anthropic and "Codex" of OpenAI. This is an unofficial fan project; the characters are original designs inspired by them.

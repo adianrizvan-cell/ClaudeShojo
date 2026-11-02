@@ -5,11 +5,12 @@ import { defaultSettings, parseSettings } from '@shared/settings'
 
 describe('characters', () => {
   it('follows the agent heard from last, unless one is chosen', () => {
-    expect(resolveCharacter('auto', null)).toBe('claude')
-    expect(resolveCharacter('auto', 'codex')).toBe('codex')
-    expect(resolveCharacter('auto', 'claude-code')).toBe('claude')
-    expect(resolveCharacter('claude', 'codex')).toBe('claude')
-    expect(resolveCharacter('codex', 'claude-code')).toBe('codex')
+    const both = new Set(['claude', 'codex'] as const)
+    expect(resolveCharacter('auto', null, both)).toBe('claude')
+    expect(resolveCharacter('auto', 'codex', both)).toBe('codex')
+    expect(resolveCharacter('auto', 'claude-code', both)).toBe('claude')
+    expect(resolveCharacter('claude', 'codex', both)).toBe('claude')
+    expect(resolveCharacter('codex', 'claude-code', both)).toBe('codex')
     expect(characterById('codex')).toMatchObject({ name: 'Codex-chan', agent: 'codex', modelId: 'codex-chan' })
   })
 

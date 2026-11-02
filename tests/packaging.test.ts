@@ -13,9 +13,8 @@ describe('packaging', () => {
     }
   })
 
-  it('has Codex-chan’s body and emotes', () => {
-    expect(existsSync(join(root, 'resources/characters/codex/body.png'))).toBe(true)
-    const keys = readdirSync(join(root, 'resources/characters/codex/emotes'))
-    expect(keys).toEqual(expect.arrayContaining(['thinking', 'working', 'reading', 'editing', 'running', 'searching', 'web', 'waiting', 'success', 'error', 'music']))
+  it('ships no pack-only character art (Codex-chan is sold separately)', () => {
+    expect(existsSync(join(root, 'resources/characters'))).toBe(false)
+    expect(existsSync(join(root, 'art/characters/codex'))).toBe(false)
   })
 })

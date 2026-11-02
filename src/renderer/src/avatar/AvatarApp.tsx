@@ -137,12 +137,13 @@ export function AvatarApp(): ReactElement {
       if (!character) return
       setLoad({ phase: 'loading', message: 'Loading avatar…' })
       const who = characterById(character)
-      const [core, models] = await Promise.all([api.invoke('core:status'), api.invoke('models:list')])
+      const [core, models, chars] = await Promise.all([api.invoke('core:status'), api.invoke('models:list'), api.invoke('characters:list')])
       const model: InstalledModel | undefined = models.find((m) => m.id === shownModelId)
+      const sticker = chars.find((c) => c.id === character)?.sticker
       // Without her Live2D model (or the Core), a character with a sticker is drawn from it.
-      if (who.sticker && (!core.available || !model || rendererPref === 'placeholder')) {
+      if (sticker && (!core.available || !model || rendererPref === 'placeholder')) {
         try {
-          const r = await StickerRenderer.create(stage, who.sticker, who.name)
+          const r = await StickerRenderer.create(stage, sticker, who.name)
           if (cancelled) return r.destroy()
           swap(r)
           setFallbackNote(null)

@@ -83,10 +83,6 @@
       {
         "from": "resources/skins",
         "to": "skins"
-      },
-      {
-        "from": "resources/characters",
-        "to": "characters"
       }
     ],
     "win": {
@@ -115,5 +111,8 @@
       "category": "Utility",
       "icon": "resources/icon.png"
     }
+  },
+  "dependencies": {
+    "fflate": "0.8.2"
   }
 }

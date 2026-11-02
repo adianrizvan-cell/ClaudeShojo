@@ -1,23 +1,41 @@
-import type { ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import type { AppInfo } from '@shared/ipc'
 import { SKINS } from '@shared/skins'
-import type { CharacterChoice } from '@shared/characters'
+import type { CharacterChoice, CharacterInfo } from '@shared/characters'
 import claudeIcon from '../../assets/icon.png'
 import { useSettings } from '../../common/hooks'
-import { Row, Section, Slider, Toggle } from '../ui'
+import { Notice, Row, Section, Slider, Toggle } from '../ui'
 
 const api = window.shojo
 
-const WHO: Array<{ id: CharacterChoice; name: string; hint: string; pics: string[] }> = [
-  { id: 'auto', name: 'Auto', hint: 'Matches the agent that’s working', pics: [claudeIcon, 'shojo://characters/codex/body.png'] },
-  { id: 'claude', name: 'Claude-chan', hint: 'Always', pics: [claudeIcon] },
-  { id: 'codex', name: 'Codex-chan', hint: 'Always', pics: ['shojo://characters/codex/body.png'] }
-]
+/** The characters she can be, with what's installed (Codex-chan is a pack you add). */
+function useCharacters(): CharacterInfo[] {
+  const [list, setList] = useState<CharacterInfo[]>([])
+  useEffect(() => {
+    void api.invoke('characters:list').then(setList)
+    return api.on('characters:changed', setList)
+  }, [])
+  return list
+}
 
 export function HerTab({ appInfo }: { appInfo: AppInfo | null }): ReactElement {
   const [settings, update] = useSettings()
+  const chars = useCharacters()
+  const [packMsg, setPackMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
   if (!settings) return <p className="muted">Loading…</p>
   const a = settings.avatar
+  const codex = chars.find((c) => c.id === 'codex')
+  const pic = (c: CharacterInfo | undefined): string | null => (c?.id === 'claude' ? claudeIcon : (c?.picture ?? null))
+  const WHO: Array<{ id: CharacterChoice; name: string; hint: string; pics: string[]; disabled?: boolean }> = [
+    { id: 'auto', name: 'Auto', hint: 'Matches the agent that’s working', pics: [claudeIcon, ...(codex?.installed && pic(codex) ? [pic(codex)!] : [])] },
+    { id: 'claude', name: 'Claude-chan', hint: 'Always', pics: [claudeIcon] },
+    ...(codex?.installed ? [{ id: 'codex' as const, name: codex.name, hint: 'Always', pics: pic(codex) ? [pic(codex)!] : [] }] : [])
+  ]
+  const addPack = async (): Promise<void> => {
+    const r = await api.invoke('characters:install')
+    if (r.ok) setPackMsg({ kind: 'ok', text: `${r.name} is here. She takes over while Codex works.` })
+    else if (r.error) setPackMsg({ kind: 'error', text: r.error })
+  }
   return (
     <>
       <Section title="Who she is">
@@ -42,7 +60,33 @@ export function HerTab({ appInfo }: { appInfo: AppInfo | null }): ReactElement {
               </span>
             </button>
           ))}
+          {codex && !codex.installed && (
+            <button className="skin who-card who-add" data-character="add" onClick={() => void addPack()}>
+              <span className="who-pics who-pics-empty" aria-hidden="true">+</span>
+              <span>
+                Add Codex-chan…
+                <small>From her character pack (.shojopack)</small>
+              </span>
+            </button>
+          )}
         </div>
+        {packMsg && <Notice kind={packMsg.kind}>{packMsg.text}</Notice>}
+        {codex?.installed && (
+          <p className="muted pack-line">
+            {codex.name} {codex.version} installed.{' '}
+            <button className="btn btn-small btn-ghost" onClick={() => void addPack()}>
+              Update
+            </button>
+            <button
+              className="btn btn-small btn-ghost"
+              onClick={() => {
+                if (confirm(`Remove ${codex.name}? You can add her pack again later.`)) void api.invoke('characters:remove', 'codex')
+              }}
+            >
+              Remove
+            </button>
+          </p>
+        )}
       </Section>
 
       <Section title="Outfit" aside={<small className="muted">Claude-chan</small>}>

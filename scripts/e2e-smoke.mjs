@@ -10,7 +10,7 @@
 // Screenshots go to $SHOJO_SCREENSHOTS (default: ./test-results).
 import { _electron as electron } from 'playwright'
 import { spawn } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -209,7 +209,7 @@ try {
   }
   await avatar.evaluate(() => window.__shojoDebug.fakeMusic(null))
 
-  // ---- Codex: Codex-chan takes over while Codex works, and you can choose ------------------
+  // ---- Codex: connection, and Codex-chan as an installable character pack ----------------
   {
     const inst = await app.evaluate(() => {
       const s = globalThis.__shojo
@@ -219,16 +219,33 @@ try {
     check('Codex hooks installed into ~/.codex/hooks.json', inst.status.installed && inst.command.endsWith(' codex'), inst.command)
     const t = await app.evaluate(() => globalThis.__shojo.agentSelfTest('codex'))
     check('Codex hook self-test (real script → bridge, marked as Codex)', t.ok, t.message)
+    await sleep(300)
+    check('without her pack, Codex events show Claude-chan', (await avatar.getAttribute('.avatar-root', 'data-character')) === 'claude')
+
+    // A stand-in pack made from Claude-chan's emotes (Codex-chan's art isn't in this repo).
+    const { zipSync } = await import('fflate')
+    const emote = readFileSync(join(root, 'resources/emotes/editing/01.png'))
+    const pack = zipSync({
+      'manifest.json': new TextEncoder().encode(JSON.stringify({ format: 1, id: 'codex', name: 'Codex-chan', version: '0.0.1-test', sticker: 'sticker.png' })),
+      'sticker.png': readFileSync(join(root, 'resources/emotes/thinking/01.png')),
+      'emotes/editing/01.png': emote
+    })
+    const packPath = join(tmp, 'test.shojopack')
+    writeFileSync(packPath, pack)
+    const evil = zipSync({ 'manifest.json': new TextEncoder().encode('{"format":1,"id":"codex","name":"x","version":"1","sticker":"s.png"}'), '../escape.png': emote, 's.png': emote })
+    writeFileSync(join(tmp, 'evil.shojopack'), evil)
+    const bad = await avatar.evaluate((p) => window.shojo.invoke('characters:install', p), join(tmp, 'evil.shojopack'))
+    check('a pack with a path outside its folder is refused', !bad.ok && /shouldn/.test(bad.error ?? ''), bad.error)
+    const ok = await avatar.evaluate((p) => window.shojo.invoke('characters:install', p), packPath)
+    check('installing her pack works', ok.ok && ok.name === 'Codex-chan', JSON.stringify(ok))
     try {
-      await avatar.waitForSelector('.avatar-root[data-character="codex"][data-renderer="sticker"][data-load="ready"]', { timeout: 10_000 })
       await app.evaluate(() => globalThis.__shojo.dispatch({ type: 'tool.start', source: 'codex', sessionId: 'cx', tool: 'apply_patch' }))
+      await avatar.waitForSelector('.avatar-root[data-character="codex"][data-renderer="sticker"][data-load="ready"]', { timeout: 10_000 })
       await avatar.waitForSelector('.thought[data-emote="editing"] img[src*="emotes/codex/"]', { timeout: 5000 })
-      await sleep(600)
-      await avatar.screenshot({ path: join(shots, 'codex-editing.png'), omitBackground: true })
       const hit = await avatar.evaluate(() => ({ body: window.__shojoDebug.hitTest(innerWidth / 2, innerHeight * 0.7), corner: window.__shojoDebug.hitTest(3, innerHeight - 3) }))
-      check('Codex-chan takes over for Codex: her body, her emotes, clicks only on her', hit.body && !hit.corner, JSON.stringify(hit))
+      check('with her pack, Codex-chan takes over for Codex: her body, her emotes, clicks only on her', hit.body && !hit.corner, JSON.stringify(hit))
     } catch (e) {
-      check('Codex-chan takes over for Codex: her body, her emotes, clicks only on her', false, String(e).split('\n')[0])
+      check('with her pack, Codex-chan takes over for Codex: her body, her emotes, clicks only on her', false, String(e).split('\n')[0])
     }
     await app.evaluate(() => globalThis.__shojo.dispatch({ type: 'reset', source: 'manual' }))
     await app.evaluate(() => globalThis.__shojo.store.update({ avatar: { character: 'claude' } }))
@@ -238,9 +255,16 @@ try {
     } catch {
       check('choosing Claude-chan switches back even after Codex spoke last', false)
     }
+    await app.evaluate(() => globalThis.__shojo.store.update({ avatar: { character: 'codex' } }))
+    await avatar.waitForSelector('.avatar-root[data-character="codex"]', { timeout: 10_000 })
+    await avatar.evaluate(() => window.shojo.invoke('characters:remove', 'codex'))
+    try {
+      await avatar.waitForSelector('.avatar-root[data-character="claude"]', { timeout: 10_000 })
+      check('removing her pack brings Claude-chan back', true)
+    } catch {
+      check('removing her pack brings Claude-chan back', false)
+    }
     await app.evaluate(() => globalThis.__shojo.store.update({ avatar: { character: 'auto' } }))
-    await app.evaluate(() => globalThis.__shojo.dispatch({ type: 'session.end', source: 'claude-code', sessionId: 'back' }))
-    await avatar.waitForSelector('.avatar-root[data-character="claude"]', { timeout: 10_000 })
   }
 
   // ---- drop her near a corner: she snaps into it ---------------------------------------------
